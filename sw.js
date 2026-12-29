@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bayti-cloud-pwa-v16';
+const CACHE_NAME = 'bayti-cloud-pwa-v19';
 const SHELL_ASSETS = [
   './',
   './index.html',
