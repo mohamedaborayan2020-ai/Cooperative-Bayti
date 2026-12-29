@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -2066,6 +2066,11 @@
     <!-- Dynamic Owner-Ordered Container -->
     <div id="dynamicSections" style="display:flex; flex-direction:column; gap:12px;"></div>
 
+    <!-- Subtle Portal Version & Live Sync Status Pill -->
+    <button type="button" id="portalSyncStatusBtn" aria-label="حالة المزامنة وإعادة التحديث" style="width:100%; min-height:48px; padding:10px 14px; border-radius:14px; border:1.2px solid #CBD5E1; background:#F8FAFC; color:#334155; font-family:inherit; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;">
+      <span>بوابة بيتي v17 • جاري التحقق من التحديثات...</span>
+    </button>
+
     <!-- Manual Code Fallback Landing -->
     <section class="content-panel hidden" id="manualLandingPanel">
       <div class="section-title">
@@ -2283,6 +2288,18 @@
         }
       ];
 
+      const CARD_THEME_PALETTES = {
+        EMERALD_ATLAS: { startHex: '#065F46', midHex: '#064E3B', endHex: '#022C22', borderHex: '#D4AF37' },
+        CEDAR_FOREST: { startHex: '#0F766E', midHex: '#115E59', endHex: '#042F2E', borderHex: '#2DD4BF' },
+        SAHARAN_GOLD: { startHex: '#854D0E', midHex: '#B45309', endHex: '#451A03', borderHex: '#FACC15' },
+        OLIVE_HERITAGE: { startHex: '#1E3A2F', midHex: '#14532D', endHex: '#052E16', borderHex: '#34D399' }
+      };
+
+      const GIFT_HIGHLIGHT_PALETTES = {
+        PEARL_GIFT_CHAMPAGNE: { startHex: '#FFFDF7', midHex: '#F7EBD2', endHex: '#EAD39C', borderHex: '#C59B27', isLightSurface: true },
+        IVORY_EMERALD_LUXE: { startHex: '#F0FDF4', midHex: '#DCFCE7', endHex: '#BBF7D0', borderHex: '#D97706', isLightSurface: true }
+      };
+
       const DEFAULT_STAGES = [
         { stageNumber: 1, labelAr: 'المستوى العادي', targetGiftMad: 50, slotPoints: 5, slotValueMad: 5, targetPoints: 50 },
         { stageNumber: 2, labelAr: 'المستوى البرونزي', targetGiftMad: 100, slotPoints: 10, slotValueMad: 10, targetPoints: 100 },
@@ -2301,30 +2318,56 @@
       let lastRenderedSignature = '';
       let isLiveFetchInFlight = false;
       let livePollTimer = null;
+      let livePollErrorCount = 0;
+      let lastLiveFetchAtMs = 0;
       let activeSelectedOffer = null;
       let lastRenderedOffersSig = '';
       let lastRenderedWinnersSig = '';
 
-      // Drop stale cached payloads while migrating saved session keys so returning phones never lose their linked card
-      try {
-        if (!localStorage.getItem(SESSION_STORAGE_KEY)) {
-          const legacySess =
-            localStorage.getItem('bayti_active_session_v6') ||
-            localStorage.getItem('bayti_active_session_v5') ||
-            localStorage.getItem('bayti_active_session_v4') ||
-            localStorage.getItem('bayti_active_session_v3') ||
-            localStorage.getItem('bayti_active_session_v2') ||
-            localStorage.getItem('bayti_active_session_v1') ||
-            localStorage.getItem('bayti_active_session');
-          if (legacySess) {
-            localStorage.setItem(SESSION_STORAGE_KEY, legacySess);
+      function lsGet(key) {
+        try { return localStorage.getItem(key); } catch (_) { return null; }
+      }
+      function lsSet(key, val) {
+        try { localStorage.setItem(key, val); return true; } catch (_) { return false; }
+      }
+      function lsRemove(key) {
+        try { localStorage.removeItem(key); } catch (_) {}
+      }
+      function stripHeavyDataUrlsForCache(obj) {
+        if (!obj || typeof obj !== 'object') return obj;
+        if (Array.isArray(obj)) return obj.map(stripHeavyDataUrlsForCache);
+        const out = {};
+        for (const k of Object.keys(obj)) {
+          const v = obj[k];
+          if (typeof v === 'string' && v.startsWith('data:image/') && v.length > 8192) {
+            out[k] = '';
+          } else if (v && typeof v === 'object') {
+            out[k] = stripHeavyDataUrlsForCache(v);
+          } else {
+            out[k] = v;
           }
         }
-        ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'].forEach((v) => {
-          localStorage.removeItem('bayti_card_cached_data_' + v);
-          localStorage.removeItem('bayti_active_session_' + v);
-        });
-      } catch (_) {}
+        return out;
+      }
+
+      // Drop stale cached payloads while migrating saved session keys so returning phones never lose their linked card
+      if (!lsGet(SESSION_STORAGE_KEY)) {
+        const legacySess =
+          lsGet('bayti_active_session_v6') ||
+          lsGet('bayti_active_session_v5') ||
+          lsGet('bayti_active_session_v4') ||
+          lsGet('bayti_active_session_v3') ||
+          lsGet('bayti_active_session_v2') ||
+          lsGet('bayti_active_session_v1') ||
+          lsGet('bayti_active_session');
+        if (legacySess) {
+          lsSet(SESSION_STORAGE_KEY, legacySess);
+        }
+      }
+      ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'].forEach((v) => {
+        lsRemove('bayti_card_cached_data_' + v);
+        lsRemove('bayti_active_session_' + v);
+      });
 
       function shortLabelAr(stageNumber, fallbackLabel) {
         if (stageNumber === 1) return 'المستوى العادي';
@@ -2391,6 +2434,61 @@
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;');
+      }
+
+      const PORTAL_VERSION = 'v18';
+
+      function updateSyncStatusPill(text, tone) {
+        const el = document.getElementById('portalSyncStatusBtn');
+        if (!el) return;
+        const span = el.querySelector ? el.querySelector('span') : null;
+        if (span) span.textContent = text;
+        else el.textContent = text;
+        if (tone === 'ok') {
+          el.style.background = '#ECFDF5';
+          el.style.borderColor = '#6EE7B7';
+          el.style.color = '#065F46';
+        } else if (tone === 'warn') {
+          el.style.background = '#FFFBEB';
+          el.style.borderColor = '#FCD34D';
+          el.style.color = '#92400E';
+        } else if (tone === 'error') {
+          el.style.background = '#FEF2F2';
+          el.style.borderColor = '#FCA5A5';
+          el.style.color = '#991B1B';
+        } else {
+          el.style.background = '#F8FAFC';
+          el.style.borderColor = '#CBD5E1';
+          el.style.color = '#334155';
+        }
+      }
+
+      function sanitizeRefCode(raw) {
+        const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
+        return clean.length >= 3 ? clean : '';
+      }
+
+      function normalizeWaDigits(raw) {
+        const d = String(raw || '').replace(/\D/g, '');
+        if (!d) return '';
+        if (d.startsWith('00212')) return d.slice(2);
+        if (d.startsWith('212') && d.length >= 11) return d;
+        if (d.startsWith('0') && d.length === 10) return '212' + d.slice(1);
+        return d.length >= 9 && d.length <= 15 ? d : '';
+      }
+
+      function getStoreWaDigits(storeObj, fallbackWa) {
+        const st = storeObj || {};
+        return normalizeWaDigits(st.customerInquiryWhatsAppPhone || st.socialWhatsAppPhone || fallbackWa || '');
+      }
+
+      function copyToClipboardSafe(text, okMsg) {
+        if (!text) return;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => showToast(text));
+        } else {
+          showToast(okMsg);
+        }
       }
 
       // Deterministic offline QR fallback canvas
@@ -2975,10 +3073,12 @@
 
         renderInbox(store, card);
 
-        // Stages configuration
-        const stages = Array.isArray(store.giftStages) && store.giftStages.length > 0
-          ? store.giftStages.slice().sort((a, b) => (a.stageNumber || 0) - (b.stageNumber || 0))
-          : DEFAULT_STAGES;
+        // Stages configuration — always merge with DEFAULT_STAGES so all 4 loyalty levels remain visible
+        const incomingStages = Array.isArray(store.giftStages) ? store.giftStages : [];
+        const stages = DEFAULT_STAGES.map((defSt) => {
+          const match = incomingStages.find((it) => it && Number(it.stageNumber) === defSt.stageNumber);
+          return match ? Object.assign({}, defSt, match) : defSt;
+        }).sort((a, b) => (a.stageNumber || 0) - (b.stageNumber || 0));
 
         const completedStageCount = Math.max(0, Math.min(stages.length - 1, Number(card.completedGiftStage) || 0));
         const activeStageIndex = completedStageCount;
@@ -2987,12 +3087,42 @@
         const customTierDesign = Array.isArray(store.tierDesigns)
           ? store.tierDesigns.find((td) => Number(td && td.stageNumber) === (activeStageIndex + 1))
           : null;
-        const palette = (customTierDesign && customTierDesign.startHex && customTierDesign.endHex)
-          ? Object.assign({}, basePalette, {
-              bg: 'linear-gradient(135deg, ' + customTierDesign.startHex + ' 0%, ' + (customTierDesign.midHex || customTierDesign.startHex) + ' 52%, ' + customTierDesign.endHex + ' 100%)',
-              border: customTierDesign.borderHex || basePalette.border
-            })
-          : basePalette;
+        let palette = basePalette;
+        if (store.cardGiftHighlightBg === true) {
+          const hl = (store.giftMiniCardPaletteStyle && store.giftMiniCardPaletteStyle.startHex)
+            ? store.giftMiniCardPaletteStyle
+            : (GIFT_HIGHLIGHT_PALETTES[String(store.giftMiniCardPalette || 'PEARL_GIFT_CHAMPAGNE').toUpperCase()] || GIFT_HIGHLIGHT_PALETTES.PEARL_GIFT_CHAMPAGNE);
+          palette = Object.assign({}, basePalette, {
+            bg: 'linear-gradient(135deg, ' + hl.startHex + ' 0%, ' + (hl.midHex || hl.startHex) + ' 52%, ' + hl.endHex + ' 100%)',
+            border: hl.borderHex || '#C59B27',
+            isLightSurface: hl.isLightSurface !== false,
+            badgeBg: 'rgba(11,36,25,0.09)',
+            badgeBorder: hl.borderHex || '#C59B27',
+            badgeText: '#0B2419'
+          });
+        } else if (customTierDesign && customTierDesign.isDefaultCardColor === false && customTierDesign.startHex && customTierDesign.endHex) {
+          palette = Object.assign({}, basePalette, {
+            bg: 'linear-gradient(135deg, ' + customTierDesign.startHex + ' 0%, ' + (customTierDesign.midHex || customTierDesign.startHex) + ' 52%, ' + customTierDesign.endHex + ' 100%)',
+            border: customTierDesign.borderHex || basePalette.border,
+            isLightSurface: !!customTierDesign.isLightSurface
+          });
+        } else if (store.cardTheme && String(store.cardTheme).toUpperCase() !== 'EMERALD_ATLAS') {
+          const tm = (store.themeStartHex && store.themeEndHex)
+            ? { startHex: store.themeStartHex, midHex: store.themeMidHex || store.themeStartHex, endHex: store.themeEndHex, borderHex: store.themeBorderHex }
+            : CARD_THEME_PALETTES[String(store.cardTheme).toUpperCase()];
+          if (tm && tm.startHex && tm.endHex) {
+            palette = Object.assign({}, basePalette, {
+              bg: 'linear-gradient(135deg, ' + tm.startHex + ' 0%, ' + (tm.midHex || tm.startHex) + ' 52%, ' + tm.endHex + ' 100%)',
+              border: tm.borderHex || basePalette.border
+            });
+          }
+        } else if (!store.giftStagesEnabled && customTierDesign && customTierDesign.startHex && customTierDesign.endHex) {
+          palette = Object.assign({}, basePalette, {
+            bg: 'linear-gradient(135deg, ' + customTierDesign.startHex + ' 0%, ' + (customTierDesign.midHex || customTierDesign.startHex) + ' 52%, ' + customTierDesign.endHex + ' 100%)',
+            border: customTierDesign.borderHex || basePalette.border,
+            isLightSurface: !!customTierDesign.isLightSurface
+          });
+        }
 
         // Accurate points computation (mirrors BaytiModels.kt & DigitalLoyaltyCard.kt)
         const ptsBalance = Math.max(0, Number(card.pointsBalance) || 0);
@@ -3057,11 +3187,15 @@
 
         // 4. Hero Loyalty Card Palette & Content
         const hero = document.getElementById('heroCard');
+        const isLightHero = !!palette.isLightSurface;
         if (hero) {
           hero.style.background = palette.bg;
           hero.style.borderColor = palette.border;
+          hero.style.color = isLightHero ? '#0B2419' : '#FFFFFF';
         }
-        document.getElementById('cardName').textContent = card.fullName || 'عضو بيتي';
+        const cardNameEl = document.getElementById('cardName');
+        cardNameEl.textContent = card.fullName || 'عضو بيتي';
+        cardNameEl.style.color = isLightHero ? '#0B2419' : '#FFFFFF';
         const tierPill = document.getElementById('cardTierPill');
         if (tierPill) {
           tierPill.textContent = shortLabelAr(activeStage.stageNumber || (activeStageIndex + 1), activeStage.labelAr);
@@ -3072,13 +3206,22 @@
         }
 
         // Stage Progress Points & Formula
-        document.getElementById('cardPointsVal').textContent = String(displayStagePts);
-        document.getElementById('cardPointsTarget').textContent = '/ ' + stageTargetPts + ' نقطة';
+        const ptsValEl = document.getElementById('cardPointsVal');
+        const ptsTgtEl = document.getElementById('cardPointsTarget');
+        const formulaEl = document.getElementById('rateFormulaPill');
+        const goalValEl = document.getElementById('goalAmountVal');
+        ptsValEl.textContent = String(displayStagePts);
+        ptsValEl.style.color = isLightHero ? '#0B2419' : '#FFFFFF';
+        ptsTgtEl.textContent = 'درهم';
+        ptsTgtEl.style.color = isLightHero ? '#3F4E46' : '';
         const slotMadVal = Number(activeStage.slotValueMad) > 0
           ? Number(activeStage.slotValueMad)
           : Math.round(slotPts * (Number(store.pointValueMad) > 0 ? Number(store.pointValueMad) : 1));
-        document.getElementById('rateFormulaPill').textContent = 'كل ' + slotPts + ' نقط = ' + slotMadVal + ' دراهم';
-        document.getElementById('goalAmountVal').textContent = (activeStage.targetGiftMad || 50) + ' درهم';
+        formulaEl.textContent = 'كل ' + slotPts + ' نقط = ' + slotMadVal + ' دراهم';
+        formulaEl.style.color = isLightHero ? '#0B2419' : '';
+        formulaEl.style.background = isLightHero ? 'rgba(11,36,25,0.08)' : '';
+        goalValEl.textContent = (activeStage.targetGiftMad || 50) + ' درهم';
+        goalValEl.style.color = isLightHero ? '#991B1B' : '';
 
         // Stage-Complete Takeover toggle
         const normalBody = document.getElementById('heroNormalBody');
@@ -3094,16 +3237,26 @@
           }
         }
 
-        // 10-Slot Stars Grid or Progress Bar (matching DigitalLoyaltyCard.kt)
+        // 10-Slot Progress Tracker (BAR / STAMPS / CIRCLES / STARS, respecting tier & global overrides)
         const grid = document.getElementById('starsGrid');
         const barWrap = document.getElementById('cardProgressBarWrap');
         const barFill = document.getElementById('cardProgressBarFill');
         const trackerVisible = store.showCardProgressTracker !== false;
-        const useBarStyle = trackerVisible && store.giftStagesEnabled === false && String(store.progressStyle || '').toUpperCase() === 'BAR';
+        const activeProgStyle = (customTierDesign && customTierDesign.isDefaultProgressStyle === false && customTierDesign.progressStyle)
+          ? String(customTierDesign.progressStyle).toUpperCase()
+          : String(store.progressStyle || 'STARS').toUpperCase();
+        const activeProgFill = (customTierDesign && customTierDesign.isDefaultProgressColor === false && customTierDesign.progressFillHex)
+          ? customTierDesign.progressFillHex
+          : '#F59E0B';
+        const activeProgText = (customTierDesign && customTierDesign.isDefaultProgressColor === false && customTierDesign.progressTextHex)
+          ? customTierDesign.progressTextHex
+          : '#451A03';
+        const useBarStyle = trackerVisible && activeProgStyle === 'BAR';
         if (barWrap && barFill) {
           barWrap.classList.toggle('hidden', !useBarStyle);
           if (useBarStyle) {
             barFill.style.width = Math.min(100, Math.max(0, Math.round((filledSlotsCount / 10) * 100))) + '%';
+            barFill.style.background = 'linear-gradient(90deg, ' + activeProgFill + ', #FDE68A)';
           }
         }
         if (grid) {
@@ -3121,12 +3274,20 @@
               img.alt = 'هدية';
               img.className = 'slot-gift-img';
               cell.appendChild(img);
+            } else if (activeProgStyle === 'STAMPS') {
+              cell.innerHTML = isFilled
+                ? '<div style="width:42px;height:42px;border-radius:50%;background:' + activeProgFill + ';border:2px solid #FFFBEB;box-shadow:0 3px 10px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6L9 17l-5-5" stroke="' + activeProgText + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>'
+                : '<div style="width:40px;height:40px;border-radius:50%;background:' + (isLightHero ? 'rgba(11,36,25,0.08)' : 'rgba(255,255,255,0.09)') + ';border:1.5px dashed ' + (isLightHero ? 'rgba(11,36,25,0.38)' : 'rgba(255,255,255,0.48)') + ';display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:' + (isLightHero ? '#0B2419' : 'rgba(255,255,255,0.88)') + ';">' + slotNum + '</div>';
+            } else if (activeProgStyle === 'CIRCLES') {
+              cell.innerHTML = isFilled
+                ? '<div style="width:42px;height:42px;border-radius:50%;background:' + activeProgFill + ';border:2px solid rgba(255,255,255,0.88);box-shadow:0 3px 10px rgba(0,0,0,0.26);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:' + activeProgText + ';">' + slotNum + '</div>'
+                : '<div style="width:40px;height:40px;border-radius:50%;background:' + (isLightHero ? 'rgba(11,36,25,0.08)' : 'rgba(0,0,0,0.22)') + ';border:1.6px solid ' + (isLightHero ? 'rgba(11,36,25,0.34)' : 'rgba(255,255,255,0.38)') + ';display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:' + (isLightHero ? '#0B2419' : 'rgba(255,255,255,0.90)') + ';">' + slotNum + '</div>';
             } else {
               cell.appendChild(buildStarSvg(isFilled));
               const numOverlay = document.createElement('span');
               numOverlay.className = 'star-num-overlay';
-              numOverlay.style.color = isFilled ? '#451A03' : '#FFFFFF';
-              numOverlay.style.textShadow = isFilled ? 'none' : '0 1px 3px rgba(0,0,0,0.65)';
+              numOverlay.style.color = isFilled ? '#451A03' : (isLightHero ? '#0B2419' : '#FFFFFF');
+              numOverlay.style.textShadow = (isFilled || isLightHero) ? 'none' : '0 1px 3px rgba(0,0,0,0.65)';
               numOverlay.textContent = String(slotNum);
               cell.appendChild(numOverlay);
             }
@@ -3604,13 +3765,12 @@
           if (cp) cp.classList.add('hidden');
         }
 
-        // Offers & Winners scrolling marquee tickers (matching Android CustomerScreen & LanPortalServer)
-        const offersAllowed = isSectionEnabled('COOP_OFFERS_TICKER', store.offersTickerEnabled);
+        const offersAllowed = isSectionEnabled('COOP_OFFERS_TICKER', store.offersTickerEnabled && Array.isArray(store.offers) && store.offers.length > 0);
         const offersTickerShown = renderCoopOffersTicker(store, offersAllowed);
         const op = document.getElementById('offersPanel');
         if (op) op.classList.toggle('hidden', !offersAllowed || offersTickerShown || !Array.isArray(store.offers) || store.offers.length === 0);
 
-        const winnersAllowed = isSectionEnabled('WINNERS_TICKER', store.winnersTickerEnabled);
+        const winnersAllowed = isSectionEnabled('WINNERS_TICKER', store.winnersTickerEnabled && Array.isArray(store.winnersFeed) && store.winnersFeed.length > 0);
         renderWinnersTicker(store, winnersAllowed);
 
         // Invite Friend Panel (strictly controlled by customerSections INVITE_FRIEND.enabled)
@@ -3683,7 +3843,7 @@
         // Reorder ALL visible sections inside #dynamicSections to match Owner's exact customerSections order
         const dyn = document.getElementById('dynamicSections');
         if (dyn) {
-          dyn.querySelectorAll('[data-custom-note="1"]').forEach((n) => n.remove());
+          dyn.querySelectorAll('[data-custom-note="1"], [data-cumulative-summary="1"]').forEach((n) => n.remove());
           const panelMap = {
             BRAND_HEADER: document.getElementById('gloryHeader'),
             COOP_OFFERS_TICKER: document.getElementById('coopTickerShell'),
@@ -3698,12 +3858,103 @@
             INVITE_FRIEND: document.getElementById('invitePanel'),
             MESSAGES: document.getElementById('messagesPanel')
           };
+          const buildCumulativeSummaryNode = (secObj) => {
+            const hexOk = (v, fb) => (typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v.trim())) ? v.trim() : fb;
+            let cfg = {};
+            try { cfg = secObj && secObj.metaJson ? JSON.parse(secObj.metaJson) : {}; } catch (_) { cfg = {}; }
+            const fwMap = { NORMAL: 400, MEDIUM: 500, BOLD: 700, BLACK: 900 };
+            const fw = fwMap[String(cfg.fw || 'BOLD').toUpperCase()] || 700;
+            const tfs = Math.max(11, Math.min(30, Number(cfg.tfs) || 15));
+            const bfs = Math.max(10, Math.min(24, Number(cfg.bfs) || 12));
+            const totfs = Math.max(12, Math.min(34, Number(cfg.totfs) || 18));
+            const tc = hexOk(cfg.tc, '#FDE68A');
+            const bc = hexOk(cfg.bc, '#E2E8F0');
+            const totc = hexOk(cfg.totc, '#FFFFFF');
+            const bbg = hexOk(cfg.bbg, '#F59E0B');
+            const btx = hexOk(cfg.btx, '#1F122B');
+            const bgs = hexOk(cfg.bgs, '#092317');
+            const bge = hexOk(cfg.bge, '#0F3624');
+            const brd = hexOk(cfg.brd, '#D4AF37');
+            const pvm = (Number(cfg.pvm) > 0 && Number.isFinite(Number(cfg.pvm))) ? Number(cfg.pvm) : 1.0;
+
+            const doneCount = Math.max(0, Math.min(stages.length, Number(card.completedGiftStage) || 0));
+            const doneStages = stages.slice(0, doneCount);
+            const levelNames = doneStages.length > 0
+              ? doneStages.map((st, idx) => shortLabelAr(st.stageNumber || (idx + 1), st.labelAr)).join(' + ')
+              : ('قيد الإنجاز: ' + shortLabelAr(activeStage.stageNumber || (activeStageIndex + 1), activeStage.labelAr));
+            const stagePts = stageModeActive
+              ? doneStages.reduce((acc, st) => acc + Math.max(1, Number(st.targetPoints) || 50), 0)
+              : 0;
+
+            const refPts = Math.max(0, Number(card.referralPoints) || 0);
+            let socPts = Math.max(0, Number(card.socialPoints) || 0);
+            if (socPts === 0) {
+              const apprArr = Array.isArray(card.approvedSocialPlatforms) ? card.approvedSocialPlatforms : [];
+              if (apprArr.length > 0) {
+                const apprSet = new Set(apprArr.map((x) => String(x)));
+                const allPlats = Array.isArray(store.socialPlatforms) ? store.socialPlatforms : [];
+                allPlats.forEach((p) => {
+                  const code = String(p.code || p.platform || '');
+                  if (apprSet.has(code)) socPts += Math.max(0, Number(p.points || p.rewardPoints) || 0);
+                });
+                const enabledPlats = allPlats.filter((p) => p && p.enabled !== false && String(p.code || p.platform || '') !== 'GOOGLE_MAPS');
+                if (enabledPlats.length > 0 && enabledPlats.every((p) => apprSet.has(String(p.code || p.platform || '')))) {
+                  socPts += Math.max(0, Number(store.socialCompletionBonusPoints) || 0);
+                }
+              }
+            }
+
+            const rawItems = Array.isArray(cfg.items) ? cfg.items : [];
+            const activeItems = rawItems.filter((it) => it && it.enabled !== false && Number(it.points) > 0);
+            const prodPts = activeItems.reduce((acc, it) => acc + Math.max(0, Number(it.points) || 0), 0);
+            const totalPts = stagePts + refPts + socPts + prodPts;
+            const totalMad = Math.round(totalPts * pvm * 100) / 100;
+            const rateClean = (pvm % 1 === 0) ? String(pvm) : pvm.toFixed(2);
+
+            const secEl = document.createElement('section');
+            secEl.setAttribute('data-cumulative-summary', '1');
+            secEl.style.background = 'linear-gradient(135deg, ' + bgs + ' 0%, ' + bge + ' 100%)';
+            secEl.style.border = '1.5px solid ' + brd;
+            secEl.style.color = totc;
+            secEl.style.padding = '14px 16px';
+            secEl.style.borderRadius = '20px';
+            secEl.style.boxShadow = '0 8px 22px rgba(0,0,0,0.14)';
+
+            const titleText = (secObj && secObj.titleAr) ? secObj.titleAr : 'مجموع رصيد النقط';
+            const bodyText = (secObj && secObj.bodyAr) ? secObj.bodyAr : '';
+            let rowsHtml = '';
+            if (cfg.sl !== false) {
+              rowsHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:' + bfs + 'px;font-weight:' + fw + ';color:' + bc + ';"><span>🏆 استكمال المستويات (' + escapeHtml(levelNames) + ')</span><span style="color:' + tc + ';font-weight:800;white-space:nowrap;">+' + stagePts + ' نقطة</span></div>';
+            }
+            if (cfg.sr !== false) {
+              rowsHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:' + bfs + 'px;font-weight:' + fw + ';color:' + bc + ';"><span>🤝 نقط «ادعُ صديقاً»</span><span style="color:' + tc + ';font-weight:800;white-space:nowrap;">+' + refPts + ' نقطة</span></div>';
+            }
+            if (cfg.ss !== false) {
+              rowsHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:' + bfs + 'px;font-weight:' + fw + ';color:' + bc + ';"><span>📱 نقط التواصل الاجتماعي</span><span style="color:' + tc + ';font-weight:800;white-space:nowrap;">+' + socPts + ' نقطة</span></div>';
+            }
+            if (cfg.sp !== false && (prodPts > 0 || activeItems.length > 0)) {
+              const namesStr = activeItems.map((it) => String(it.nameAr || '') + ' (+' + Number(it.points || 0) + ')').join('، ');
+              rowsHtml += '<div style="display:flex;justify-content:space-between;gap:8px;font-size:' + bfs + 'px;font-weight:' + fw + ';color:' + bc + ';"><span>🛍️ المنتوجات الترويجية' + (namesStr ? (' (' + escapeHtml(namesStr) + ')') : '') + '</span><span style="color:' + tc + ';font-weight:800;white-space:nowrap;">+' + prodPts + ' نقطة</span></div>';
+            }
+
+            secEl.innerHTML =
+              '<div style="font-size:' + tfs + 'px;font-weight:' + fw + ';color:' + tc + ';margin-bottom:' + (bodyText ? '4px' : '8px') + ';line-height:1.35;">' + escapeHtml(titleText) + '</div>' +
+              (bodyText ? '<div style="font-size:' + bfs + 'px;font-weight:' + fw + ';color:' + bc + ';opacity:0.92;margin-bottom:8px;line-height:1.35;">' + escapeHtml(bodyText) + '</div>' : '') +
+              (rowsHtml ? '<div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">' + rowsHtml + '</div>' : '') +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,0.2);padding-top:8px;">' +
+                '<div><div style="font-size:' + totfs + 'px;font-weight:900;color:' + totc + ';line-height:1.2;">المجموع: ' + totalPts + ' نقطة</div>' +
+                '<div style="font-size:10.5px;color:' + bc + ';opacity:0.85;">كل 1 نقطة = ' + rateClean + ' درهم</div></div>' +
+                '<div style="background:' + bbg + ';color:' + btx + ';padding:5px 12px;border-radius:999px;font-weight:900;font-size:' + Math.max(12, totfs - 2) + 'px;white-space:nowrap;">≈ ' + totalMad + ' درهم</div>' +
+              '</div>';
+            return secEl;
+          };
           const placed = new Set();
           const orderedList = rawSectionsList || [
             { kind: 'BRAND_HEADER', enabled: true },
             { kind: 'COOP_OFFERS_TICKER', enabled: true },
             { kind: 'WINNERS_TICKER', enabled: true },
             { kind: 'PUSH_NOTIFICATIONS', enabled: true },
+            { kind: 'CUMULATIVE_POINTS_SUMMARY', enabled: true },
             { kind: 'LOYALTY_CARD', enabled: true },
             { kind: 'TIER_PERKS', enabled: true },
             { kind: 'SOCIAL_FOLLOW', enabled: true },
@@ -3713,6 +3964,7 @@
             { kind: 'INVITE_FRIEND', enabled: true },
             { kind: 'MESSAGES', enabled: true }
           ];
+          const hasCumEntry = orderedList.some((s) => s && String(s.kind || '').toUpperCase() === 'CUMULATIVE_POINTS_SUMMARY');
           orderedList.forEach((sec) => {
             if (!sec || sec.enabled === false) return;
             const kind = String(sec.kind || '').toUpperCase();
@@ -3724,7 +3976,14 @@
                 (sec.titleAr ? '<div class="section-title"><span>' + escapeHtml(sec.titleAr) + '</span></div>' : '') +
                 (sec.bodyAr ? '<p style="font-size:13px;color:#334155;margin:0;line-height:1.5;white-space:pre-wrap;">' + escapeHtml(sec.bodyAr) + '</p>' : '');
               dyn.appendChild(note);
+            } else if (kind === 'CUMULATIVE_POINTS_SUMMARY' && !placed.has(kind)) {
+              placed.add(kind);
+              dyn.appendChild(buildCumulativeSummaryNode(sec));
             } else if (panelMap[kind] && !placed.has(kind)) {
+              if (kind === 'LOYALTY_CARD' && !hasCumEntry && !placed.has('CUMULATIVE_POINTS_SUMMARY')) {
+                placed.add('CUMULATIVE_POINTS_SUMMARY');
+                dyn.appendChild(buildCumulativeSummaryNode(null));
+              }
               placed.add(kind);
               dyn.appendChild(panelMap[kind]);
               if (kind === 'COOP_OFFERS_TICKER') {
@@ -3966,14 +4225,12 @@
 
         let cached = null;
         try {
-          cached = JSON.parse(localStorage.getItem(CACHE_STORAGE_KEY) || 'null');
+          cached = JSON.parse(lsGet(CACHE_STORAGE_KEY) || 'null');
         } catch (_) {}
 
         if (urlCode && cached && cached.card && cached.card.memberCode && cached.card.memberCode.toUpperCase() !== urlCode.toUpperCase()) {
-          try {
-            localStorage.removeItem(CACHE_STORAGE_KEY);
-            localStorage.removeItem(SESSION_STORAGE_KEY);
-          } catch (_) {}
+          lsRemove(CACHE_STORAGE_KEY);
+          lsRemove(SESSION_STORAGE_KEY);
           cached = null;
         }
 
@@ -4021,7 +4278,7 @@
 
         if (!sKey || !cKey) {
           try {
-            const savedSession = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
+            const savedSession = JSON.parse(lsGet(SESSION_STORAGE_KEY) || 'null');
             if (savedSession && KEY_HEX_RE.test(savedSession.storeKey) && KEY_HEX_RE.test(savedSession.cardKey)) {
               if (!sKey) sKey = savedSession.storeKey;
               if (!cKey) cKey = savedSession.cardKey;
@@ -4033,9 +4290,7 @@
           activeStoreKey = sKey;
           activeCardKey = cKey;
           if (sKey && cKey) {
-            try {
-              localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ storeKey: sKey, cardKey: cKey }));
-            } catch (_) {}
+            lsSet(SESSION_STORAGE_KEY, JSON.stringify({ storeKey: sKey, cardKey: cKey }));
           }
           await refreshLiveFromFirestore(true);
           startLivePolling();
@@ -4044,6 +4299,9 @@
 
       async function refreshLiveFromFirestore(silent) {
         if ((!activeStoreKey && !activeCardKey) || isLiveFetchInFlight) {
+          if (!activeStoreKey && !activeCardKey) {
+            updateSyncStatusPill('بوابة بيتي ' + PORTAL_VERSION + ' • افتح رابط بطاقتك المرسل من واتساب للتحديث المباشر', 'warn');
+          }
           if (!silent && !activeStoreKey && !activeCardKey) {
             showToast('افتح رابط بطاقتك المرسل عبر واتساب أولاً لتحميل البيانات ومواقع التواصل');
             const mlp = document.getElementById('manualLandingPanel');
@@ -4071,6 +4329,11 @@
           const fsStore = (stRes && stRes.ok) ? parseFsDoc(await stRes.json()) : null;
           const fsCard = (cdRes && cdRes.ok) ? parseFsDoc(await cdRes.json()) : null;
 
+          const nowTime = (() => {
+            try { return new Date().toLocaleTimeString('en-GB', { hour12: false }); }
+            catch (_) { return ''; }
+          })();
+
           if (fsStore || (fsCard && (fsCard.memberCode || fsCard.fullName))) {
             const nextSig = JSON.stringify({ st: fsStore || null, cd: fsCard || null });
             const changed = nextSig !== lastRenderedSignature;
@@ -4090,62 +4353,107 @@
                 });
 
             if (changed) {
-              lastRenderedSignature = nextSig;
               try {
-                if (activeStoreKey && activeCardKey && fsCard) {
-                  localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
-                    storeKey: activeStoreKey,
-                    cardKey: activeCardKey,
-                    store: nextStore,
-                    card: nextCard,
-                    savedAt: Date.now()
-                  }));
-                }
-              } catch (_) {}
-              renderBundle(nextStore, nextCard);
-              if (!silent) {
-                if (fsStore && fsCard) showToast('تم تحديث البطاقة ومواقع التواصل مباشرة ✓');
-                else if (fsStore) showToast('تم تحديث إعدادات المتجر ومواقع التواصل ✓');
-                else showToast('تم تحديث رصيد البطاقة ✓ (اضغط مزامنة في تطبيق المالك لرفع الإعدادات)');
+                renderBundle(nextStore, nextCard);
+              } catch (renderErr) {
+                console.error('renderBundle error:', renderErr);
+                updateSyncStatusPill('خطأ في عرض البطاقة (' + PORTAL_VERSION + '): ' + ((renderErr && renderErr.message) || 'غير معروف'), 'error');
+                if (!silent) showToast('تعذر تحديث واجهة البطاقة — اضغط لإعادة المحاولة');
+                return;
               }
-            } else if (!silent) {
-              showToast('البطاقة محدّثة لآخر نسخة من السحابة ✓');
+              lastRenderedSignature = nextSig;
+              if (activeStoreKey && activeCardKey && fsCard) {
+                lsSet(CACHE_STORAGE_KEY, JSON.stringify({
+                  storeKey: activeStoreKey,
+                  cardKey: activeCardKey,
+                  store: stripHeavyDataUrlsForCache(nextStore),
+                  card: stripHeavyDataUrlsForCache(nextCard),
+                  savedAt: Date.now()
+                }));
+              }
+              livePollErrorCount = 0;
+              if (fsStore && fsCard) {
+                updateSyncStatusPill('✓ محدّث مباشرة (' + PORTAL_VERSION + ') • ' + nowTime, 'ok');
+                if (!silent) showToast('تم تحديث البطاقة ومواقع التواصل مباشرة ✓');
+              } else if (fsStore) {
+                updateSyncStatusPill('✓ إعدادات المتجر محدّثة (' + PORTAL_VERSION + ') • ' + nowTime, 'ok');
+                if (!silent) showToast('تم تحديث إعدادات المتجر ومواقع التواصل ✓');
+              } else {
+                updateSyncStatusPill('⚠️ الرصيد محدّث (' + PORTAL_VERSION + ') • اضغط «مزامنة» من التطبيق لرفع الإعدادات', 'warn');
+                if (!silent) showToast('تم تحديث رصيد البطاقة ✓ (اضغط مزامنة في تطبيق المالك لرفع الإعدادات)');
+              }
+            } else {
+              livePollErrorCount = 0;
+              updateSyncStatusPill('✓ متصل بالسحابة (' + PORTAL_VERSION + ') • آخر فحص ' + nowTime, 'ok');
+              if (!silent) showToast('البطاقة محدّثة لآخر نسخة من السحابة ✓');
             }
-          } else if (!silent) {
+          } else {
+            livePollErrorCount = Math.min(livePollErrorCount + 1, 5);
             const stCode = stRes ? stRes.status : 0;
             const cdCode = cdRes ? cdRes.status : 0;
             if (stCode === 404 || cdCode === 404) {
-              showToast('البيانات غير مرفوعة للسحابة بعد — اضغط «مزامنة» من تطبيق المالك');
+              updateSyncStatusPill('⚠️ البيانات غير مرفوعة للسحابة (' + PORTAL_VERSION + ') — اضغط «مزامنة» في التطبيق', 'warn');
+              if (!silent) showToast('البيانات غير مرفوعة للسحابة بعد — اضغط «مزامنة» من تطبيق المالك');
             } else if (stCode === 403 || cdCode === 403) {
-              showToast('تعذر قراءة البطاقة من السحابة (403) — تحقق من قواعد Firestore');
+              updateSyncStatusPill('⚠️ تعذر قراءة البطاقة (403) — تحقق من قواعد السحابة (' + PORTAL_VERSION + ')', 'error');
+              if (!silent) showToast('تعذر قراءة البطاقة من السحابة (403) — تحقق من قواعد Firestore');
             } else {
-              showToast('تعذر تحديث البطاقة حالياً (رمز ' + (stCode || cdCode || 'شبكة') + ')');
+              updateSyncStatusPill('⚠️ تعذر التحديث (' + (stCode || cdCode || 'شبكة') + ') • ' + PORTAL_VERSION, 'error');
+              if (!silent) showToast('تعذر تحديث البطاقة حالياً (رمز ' + (stCode || cdCode || 'شبكة') + ')');
             }
           }
-        } catch (_) {
+        } catch (netErr) {
+          livePollErrorCount = Math.min(livePollErrorCount + 1, 5);
+          console.error('refreshLiveFromFirestore network error:', netErr);
+          updateSyncStatusPill('⚠️ تعذر الاتصال بالإنترنت (' + PORTAL_VERSION + ') — اضغط لإعادة المحاولة', 'error');
           if (!silent) showToast('تعذر الاتصال بالخادم — تحقق من الإنترنت وحاول مجدداً');
         } finally {
           isLiveFetchInFlight = false;
+          lastLiveFetchAtMs = Date.now();
         }
       }
 
+      let livePollListenersBound = false;
+      function scheduleNextLivePoll() {
+        if (livePollTimer) {
+          clearTimeout(livePollTimer);
+          livePollTimer = null;
+        }
+        if (document.hidden || (!activeStoreKey && !activeCardKey)) return;
+        const delayMs = Math.min(60000, 5000 * Math.pow(2, livePollErrorCount));
+        livePollTimer = setTimeout(async () => {
+          livePollTimer = null;
+          if (document.hidden || (!activeStoreKey && !activeCardKey)) return;
+          await refreshLiveFromFirestore(true);
+          scheduleNextLivePoll();
+        }, delayMs);
+      }
+
+      function debouncedLiveRefresh() {
+        if (document.hidden || (!activeStoreKey && !activeCardKey)) return;
+        if (Date.now() - lastLiveFetchAtMs < 2000) return;
+        lastLiveFetchAtMs = Date.now();
+        refreshLiveFromFirestore(true).finally(() => scheduleNextLivePoll());
+      }
+
       function startLivePolling() {
-        if (livePollTimer) return;
-        livePollTimer = setInterval(() => {
-          if (!document.hidden && (activeStoreKey || activeCardKey)) {
-            refreshLiveFromFirestore(true);
-          }
-        }, 5000);
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden && (activeStoreKey || activeCardKey)) {
-            refreshLiveFromFirestore(true);
-          }
-        });
-        window.addEventListener('focus', () => {
-          if (activeStoreKey || activeCardKey) {
-            refreshLiveFromFirestore(true);
-          }
-        });
+        if (!livePollListenersBound) {
+          livePollListenersBound = true;
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+              if (livePollTimer) {
+                clearTimeout(livePollTimer);
+                livePollTimer = null;
+              }
+            } else {
+              debouncedLiveRefresh();
+            }
+          });
+          window.addEventListener('focus', () => {
+            debouncedLiveRefresh();
+          });
+        }
+        scheduleNextLivePoll();
       }
 
       document.addEventListener('DOMContentLoaded', () => {
@@ -4250,6 +4558,15 @@
           }
         });
 
+        const syncPillBtn = document.getElementById('portalSyncStatusBtn');
+        if (syncPillBtn) {
+          syncPillBtn.addEventListener('click', () => {
+            showStarsOverride = false;
+            showToast('جاري فحص التحديثات المباشرة...');
+            refreshLiveFromFirestore(false);
+          });
+        }
+
         document.getElementById('inquirySendBtn').addEventListener('click', () => {
           const text = String(document.getElementById('inquiryInput').value || '').trim();
           const phone = (currentActiveStore && (currentActiveStore.customerInquiryWhatsAppPhone || currentActiveStore.socialWhatsAppPhone)) || '212600000000';
@@ -4320,34 +4637,6 @@
         let currentPreviewShareUrl = '';
         let currentPreviewWaText = '';
         let currentPreviewWaPhone = '';
-
-        function sanitizeRefCode(raw) {
-          const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
-          return clean.length >= 3 ? clean : '';
-        }
-
-        function normalizeWaDigits(raw) {
-          const d = String(raw || '').replace(/\D/g, '');
-          if (!d) return '';
-          if (d.startsWith('00212')) return d.slice(2);
-          if (d.startsWith('212') && d.length >= 11) return d;
-          if (d.startsWith('0') && d.length === 10) return '212' + d.slice(1);
-          return d.length >= 9 && d.length <= 15 ? d : '';
-        }
-
-        function getStoreWaDigits(storeObj, fallbackWa) {
-          const st = storeObj || {};
-          return normalizeWaDigits(st.customerInquiryWhatsAppPhone || st.socialWhatsAppPhone || fallbackWa || '');
-        }
-
-        function copyToClipboardSafe(text, okMsg) {
-          if (!text) return;
-          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => showToast(text));
-          } else {
-            showToast(okMsg);
-          }
-        }
 
         function buildInviteShareUrl(card, store) {
           const st = store || {};
@@ -4639,7 +4928,7 @@
                 });
                 if (blob) {
                   const file = new File([blob], 'bayti-invite-' + refCode + '.png', { type: 'image/png' });
-                  if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+                  if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
                     await navigator.share({ title: 'دعوة من ' + storeTitle, text: msg, files: [file] });
                     return;
                   }
@@ -4733,13 +5022,11 @@
           document.getElementById('invVoucherPhoneLine').textContent = 'الهاتف: ' + (fPhone || '—');
           document.getElementById('invVoucherCodeLine').textContent = activeInviteLanding.refCode;
           document.getElementById('invVoucherDiscountLine').textContent = 'خصم ' + activeInviteLanding.discountMad + ' درهم على أول شراء';
-          try {
-            localStorage.setItem(FRIEND_VOUCHER_KEY, JSON.stringify({
-              refCode: activeInviteLanding.refCode,
-              name: fName,
-              phone: fPhone
-            }));
-          } catch (_) {}
+          lsSet(FRIEND_VOUCHER_KEY, JSON.stringify({
+            refCode: activeInviteLanding.refCode,
+            name: fName,
+            phone: fPhone
+          }));
         }
 
         function renderInviteLandingState() {
@@ -4791,7 +5078,7 @@
 
           // Restore saved friend name/phone for this exact referral code
           try {
-            const saved = JSON.parse(localStorage.getItem(FRIEND_VOUCHER_KEY) || 'null');
+            const saved = JSON.parse(lsGet(FRIEND_VOUCHER_KEY) || 'null');
             if (saved && saved.refCode === refCode) {
               if (saved.name) document.getElementById('invFriendName').value = String(saved.name).slice(0, 60);
               if (saved.phone) document.getElementById('invFriendPhone').value = String(saved.phone).slice(0, 20);
