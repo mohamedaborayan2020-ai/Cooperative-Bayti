@@ -208,7 +208,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-const PORTAL_VERSION = 'v26';
+const PORTAL_VERSION = 'v27';
 
 function updateSyncStatusPill(text, tone) {
   const el = document.getElementById('portalSyncStatusBtn');
