@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bayti-cloud-pwa-v26';
+const CACHE_NAME = 'bayti-cloud-pwa-v27';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,12 @@ const SHELL_ASSETS = [
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
-  './gift-box.png'
+  './gift-box.png',
+  './img-argan.jpg',
+  './img-serum.jpg',
+  './img-cream.jpg',
+  './img-makeup.jpg',
+  './img-perfume.jpg'
 ];
 
 self.addEventListener('install', (event) => {
