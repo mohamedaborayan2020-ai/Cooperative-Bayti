@@ -216,7 +216,7 @@ function renderBundle(store, card) {
   const goalValEl = document.getElementById('goalAmountVal');
   ptsValEl.textContent = String(displayStagePts);
   ptsValEl.style.color = isLightHero ? '#0B2419' : '#FFFFFF';
-  ptsTgtEl.textContent = 'درهم';
+  ptsTgtEl.textContent = '/ ' + stageTargetPts + ' نقطة';
   ptsTgtEl.style.color = isLightHero ? '#3F4E46' : '';
   const slotMadVal = Number(activeStage.slotValueMad) > 0
     ? Number(activeStage.slotValueMad)
