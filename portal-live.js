@@ -427,9 +427,18 @@ window.__onBaytiAppInstalled = function() {
 function defaultStoreRef() {
   return { storeNameAr: 'تعاونية بيتي', pointValueMad: 1, defaultRedeemThreshold: 50, showGiftTierMiniCards: true };
 }
-function safeCatImgUrl(u) {
+function safeCatImgUrl(u, titleAr, emoji) {
   const s = String(u || '').trim();
-  return (s && (/^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s))) ? s : '';
+  if (/^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s) || /^\.\/img-(argan|serum|cream|makeup|perfume)\.jpg$/i.test(s)) return s;
+  const pm = /^preset:\/\/(argan|serum|cream|makeup|perfume)$/i.exec(s);
+  if (pm) return './img-' + pm[1].toLowerCase() + '.jpg';
+  const k = String(titleAr || '') + ' ' + String(emoji || '');
+  if (/أركان|اركان|أرغان|argan/i.test(k)) return './img-argan.jpg';
+  if (/سيروم|ماء الورد|serum|rose/i.test(k)) return './img-serum.jpg';
+  if (/كريم|مرطب|cream|moist/i.test(k)) return './img-cream.jpg';
+  if (/مكياج|بودرة|خدود|أحمر|lipstick|makeup|💄/i.test(k)) return './img-makeup.jpg';
+  if (/عطر|مسك|perfume|parfum/i.test(k)) return './img-perfume.jpg';
+  return '';
 }
 let activeGiftSelection = null;
 let webCatFilterCode = 'ALL';
@@ -493,7 +502,10 @@ window.renderWebGiftCatalogPanel = function(store, card, activeStage, isGiftRead
   const stagePts = Math.max(1, Number(stageTargetPts) || 50);
   const stageMad = Math.max(0, Number(activeStage && activeStage.targetGiftMad) || 50);
   const stageName = (activeStage && activeStage.labelAr) || 'المستوى الحالي';
-  const effPts = isGiftReady ? Math.max(ptsBal, stagePts) : ptsBal;
+  const effPts = isGiftReady
+    ? stagePts
+    : (st.giftStagesEnabled !== false && ptsBal > stagePts ? stagePts : ptsBal);
+  const extraPts = Math.max(0, ptsBal - effPts);
   const pointVal = Math.max(0.01, Number(st.pointValueMad) || 1);
 
   if (bannerEl) {
@@ -536,7 +548,7 @@ window.renderWebGiftCatalogPanel = function(store, card, activeStage, isGiftRead
       badgeText: p.badgeText || '',
       category: String(p.category || 'GIFT_POINTS').toUpperCase(),
       pointsEarn: Math.max(0, Number(p.pointsEarn) || 0),
-      imageUrl: safeCatImgUrl(p.imageUrl || p.imageUri || ''),
+      imageUrl: safeCatImgUrl(p.imageUrl || p.imageUri || '', p.titleAr, p.emoji || p.categoryEmoji),
       priceMad: Math.round(rawMad),
       pointsCost: calcPts,
       affordable: affordable,
@@ -552,7 +564,7 @@ window.renderWebGiftCatalogPanel = function(store, card, activeStage, isGiftRead
     balEl.className = 'cat-bal-strip';
     listEl.parentNode.insertBefore(balEl, listEl);
   }
-  balEl.innerHTML = '<div><div class="cat-bal-lbl">رصيد نقاطك المتاح</div><div class="cat-bal-val">' + effPts + ' نقطة ✨</div></div>' +
+  balEl.innerHTML = '<div><div class="cat-bal-lbl">' + (isGiftReady ? 'قيمة هدية المستوى المتاحة' : 'رصيد نقاطك المتاح') + '</div><div class="cat-bal-val">' + effPts + ' نقطة ✨</div>' + (extraPts > 0 ? '<div class="cat-bal-extra">+' + extraPts + 'ن للمستوى القادم</div>' : '') + '</div>' +
     '<div class="cat-bal-sub">' + (readyCount > 0 ? ('✓ ' + readyCount + ' هدية متاحة الآن') : (enriched.length + ' منتج بالكتالوج')) + '</div>';
 
   let filtEl = document.getElementById('catFilterRow');
