@@ -1790,19 +1790,19 @@ body.invite-landing-mode .page-shell { display: none !important; }
   gap: 6px;
 }
 #catalogPanel {
-  background: linear-gradient(180deg, #0B111B 0%, #101A28 100%);
-  border: 1.5px solid rgba(212, 175, 55, 0.72);
-  color: #F8FAFC;
-  box-shadow: 0 14px 34px rgba(11, 17, 27, 0.35);
+  background: #FFFFFF;
+  border: 1.5px solid #E2E8F0;
+  color: #0F172A;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
 }
 #catalogPanel .section-title,
 #catalogPanel #catalogPanelTitle {
-  color: #FDE68A;
+  color: #0F172A;
   font-size: 16px;
   font-weight: 900;
 }
 .cat-stage-banner {
-  background: linear-gradient(135deg, #451A03 0%, #78350F 100%);
+  background: linear-gradient(135deg, #064E3B 0%, #065F46 100%);
   border: 1.5px solid #F59E0B;
   border-radius: 16px;
   padding: 12px;
@@ -1832,48 +1832,48 @@ body.invite-landing-mode .page-shell { display: none !important; }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: linear-gradient(135deg, #5C4924 0%, #2D2618 100%);
-  border: 1px solid rgba(231, 199, 118, 0.6);
+  background: linear-gradient(135deg, #064E3B 0%, #065F46 100%);
+  border: 1px solid rgba(245, 158, 11, 0.6);
   border-radius: 14px;
   padding: 10px 12px;
   margin-bottom: 10px;
 }
 .cat-bal-lbl { font-size: 11px; font-weight: 700; color: #FDE68A; }
 .cat-bal-val { font-size: 18px; font-weight: 900; color: #FFFFFF; line-height: 1.2; }
+.cat-bal-extra { font-size: 10.5px; font-weight: 800; color: #A7F3D0; margin-top: 2px; }
 .cat-bal-sub { font-size: 11px; font-weight: 800; color: #A7F3D0; text-align: left; }
 .cat-filter-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 2px;
   margin-bottom: 10px;
-  -webkit-overflow-scrolling: touch;
 }
 .cat-filter-pill {
   flex-shrink: 0;
   min-height: 36px;
   padding: 6px 12px;
   border-radius: 999px;
-  border: 1px solid #2D3D54;
-  background: #182334;
-  color: #E2E8F0;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 800;
   cursor: pointer;
 }
 .cat-filter-pill.active {
-  background: linear-gradient(135deg, #E7C776, #C9A238);
-  border-color: #FDE68A;
-  color: #1A1406;
+  background: #065F46;
+  border-color: #065F46;
+  color: #FFFFFF;
 }
 .cat-equiv-chip {
   flex-shrink: 0;
   margin-inline-start: auto;
-  background: rgba(253, 230, 138, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  color: #FDE68A;
+  background: #FEF3C7;
+  border: 1px solid #FCD34D;
+  color: #92400E;
   border-radius: 999px;
   padding: 5px 9px;
   font-size: 10.5px;
@@ -1889,32 +1889,33 @@ body.invite-landing-mode .page-shell { display: none !important; }
   #catalogList.cat-grid { grid-template-columns: 1fr; }
 }
 .cat-gift-card {
-  background: #141D2B;
-  border: 1.2px solid #2B3B52;
+  background: #FFFFFF;
+  border: 1.2px solid #E2E8F0;
   border-radius: 18px;
-  padding: 9px;
-  color: #F8FAFC;
+  padding: 10px;
+  color: #0F172A;
   display: flex;
   flex-direction: column;
   gap: 6px;
   text-align: center;
   min-width: 0;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 .cat-gift-card.ready {
-  border-color: rgba(231, 199, 118, 0.8);
+  border-color: rgba(231, 199, 118, 0.85);
+  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.16);
 }
 .cat-thumb-wrap {
   width: 100%;
-  height: 104px;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #1E2D42 0%, #162233 100%);
+  height: 116px;
+  border-radius: 14px;
+  background: #F8FAFC;
   position: relative;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid #E2E8F0;
 }
 .cat-thumb-wrap img {
   width: 100%;
@@ -1943,7 +1944,7 @@ body.invite-landing-mode .page-shell { display: none !important; }
   top: 6px;
   left: 6px;
   background: rgba(16, 185, 129, 0.92);
-  color: #052E16;
+  color: #FFFFFF;
   border-radius: 999px;
   padding: 2px 6px;
   font-size: 9.5px;
@@ -1959,7 +1960,7 @@ body.invite-landing-mode .page-shell { display: none !important; }
 .cat-gift-title {
   font-size: 13px;
   font-weight: 900;
-  color: #FFFFFF;
+  color: #0F172A;
   line-height: 1.32;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1969,7 +1970,7 @@ body.invite-landing-mode .page-shell { display: none !important; }
 .cat-gift-sub {
   font-size: 11px;
   font-weight: 600;
-  color: #CBD5E1;
+  color: #64748B;
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1979,7 +1980,7 @@ body.invite-landing-mode .page-shell { display: none !important; }
 .cat-gift-price {
   font-size: 13.5px;
   font-weight: 900;
-  color: #FFFFFF;
+  color: #047857;
   margin-top: 2px;
 }
 .cat-gift-pts-pill {
@@ -1988,9 +1989,9 @@ body.invite-landing-mode .page-shell { display: none !important; }
   justify-content: center;
   gap: 4px;
   align-self: center;
-  background: rgba(231, 199, 118, 0.16);
-  border: 1px solid rgba(231, 199, 118, 0.55);
-  color: #FDE68A;
+  background: #FEF3C7;
+  border: 1px solid #FCD34D;
+  color: #92400E;
   border-radius: 999px;
   padding: 3px 9px;
   font-size: 11px;
@@ -2001,8 +2002,8 @@ body.invite-landing-mode .page-shell { display: none !important; }
   font-weight: 800;
   line-height: 1.3;
 }
-.cat-gift-meta.ok { color: #4ADE80; }
-.cat-gift-meta.wait { color: #FCD34D; }
+.cat-gift-meta.ok { color: #15803D; }
+.cat-gift-meta.wait { color: #B45309; }
 .cat-gift-btn {
   width: 100%;
   min-height: 44px;
@@ -2018,18 +2019,18 @@ body.invite-landing-mode .page-shell { display: none !important; }
   margin-top: 2px;
 }
 .cat-gift-btn.locked {
-  background: #1E293B;
-  color: #FDE68A;
-  border: 1px solid rgba(212, 175, 55, 0.5);
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #CBD5E1;
   box-shadow: none;
 }
 .cat-empty-note {
   grid-column: 1 / -1;
-  background: #141D2B;
-  border: 1px dashed rgba(212, 175, 55, 0.5);
+  background: #F8FAFC;
+  border: 1px dashed #CBD5E1;
   border-radius: 14px;
   padding: 14px;
-  color: #E2E8F0;
+  color: #64748B;
   font-size: 12.5px;
   text-align: center;
   line-height: 1.6;
