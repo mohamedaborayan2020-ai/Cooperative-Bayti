@@ -63,7 +63,7 @@ const STAGE_PALETTES = [
 const CARD_THEME_PALETTES = {
   EMERALD_ATLAS: { startHex: '#065F46', midHex: '#064E3B', endHex: '#022C22', borderHex: '#D4AF37' },
   CEDAR_FOREST: { startHex: '#0F766E', midHex: '#115E59', endHex: '#042F2E', borderHex: '#2DD4BF' },
-  SAHARAN_GOLD: { startHex: '#854D0E', midHex: '#B45309', endHex: '#451A03', borderHex: '#FACC15' },
+  SAHARAN_GOLD: { startHex: '#78350F', midHex: '#92400E', endHex: '#451A03', borderHex: '#F59E0B' },
   OLIVE_HERITAGE: { startHex: '#1E3A2F', midHex: '#14532D', endHex: '#052E16', borderHex: '#34D399' }
 };
 
@@ -208,7 +208,7 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-const PORTAL_VERSION = 'v25';
+const PORTAL_VERSION = 'v26';
 
 function updateSyncStatusPill(text, tone) {
   const el = document.getElementById('portalSyncStatusBtn');
@@ -680,13 +680,16 @@ function renderFanDeck(stages, activeStageIndex, customerName, activeFilledStars
     const customTd = Array.isArray(tierDesigns)
       ? tierDesigns.find((td) => Number(td && td.stageNumber) === stNum)
       : null;
-    const p = (customTd && customTd.startHex && customTd.endHex)
+    const useCustomTd = !!(customTd && customTd.isDefaultCardColor === false && customTd.startHex && customTd.endHex);
+    const p = useCustomTd
       ? Object.assign({}, baseP, {
           bg: 'linear-gradient(135deg, ' + customTd.startHex + ' 0%, ' + (customTd.midHex || customTd.startHex) + ' 52%, ' + customTd.endHex + ' 100%)',
           border: customTd.borderHex || baseP.border,
-          primaryHex: customTd.startHex || baseP.primaryHex
+          primaryHex: customTd.startHex || baseP.primaryHex,
+          isLightSurface: !!customTd.isLightSurface
         })
       : baseP;
+    const isLightFan = !!p.isLightSurface;
 
     const isCompleted = idx < activeStageIndex;
     const isCurrent = idx === activeStageIndex;
@@ -708,12 +711,13 @@ function renderFanDeck(stages, activeStageIndex, customerName, activeFilledStars
     topRow.className = 'fan-top-row';
     const nameSpan = document.createElement('span');
     nameSpan.className = 'fan-name-txt';
+    nameSpan.style.color = isLightFan ? '#0B2419' : '';
     nameSpan.textContent = customerName || 'عميلنا';
     const badgeSpan = document.createElement('span');
     badgeSpan.className = 'fan-tier-badge';
     badgeSpan.style.borderColor = p.border;
-    badgeSpan.style.color = p.accent;
-    badgeSpan.style.background = p.badgeBg;
+    badgeSpan.style.color = isLightFan ? '#0B2419' : p.accent;
+    badgeSpan.style.background = isLightFan ? 'rgba(11,36,25,0.09)' : p.badgeBg;
     badgeSpan.textContent = shortLabelAr(stNum, st.labelAr);
     topRow.appendChild(nameSpan);
     topRow.appendChild(badgeSpan);
@@ -723,7 +727,7 @@ function renderFanDeck(stages, activeStageIndex, customerName, activeFilledStars
     midRow.className = 'fan-mid-row';
     const amtSpan = document.createElement('span');
     amtSpan.className = 'fan-reward-amt';
-    amtSpan.style.color = p.accent;
+    amtSpan.style.color = isLightFan ? '#991B1B' : p.accent;
     amtSpan.textContent = (st.targetGiftMad || 50) + ' درهم';
     const stSpan = document.createElement('span');
     stSpan.className = 'fan-status-badge ' + statusClass;

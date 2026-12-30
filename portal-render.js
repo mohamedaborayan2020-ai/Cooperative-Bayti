@@ -93,10 +93,14 @@ function renderBundle(store, card) {
       badgeText: '#0B2419'
     });
   } else if (customTierDesign && customTierDesign.isDefaultCardColor === false && customTierDesign.startHex && customTierDesign.endHex) {
+    const tdLight = !!customTierDesign.isLightSurface;
     palette = Object.assign({}, basePalette, {
       bg: 'linear-gradient(135deg, ' + customTierDesign.startHex + ' 0%, ' + (customTierDesign.midHex || customTierDesign.startHex) + ' 52%, ' + customTierDesign.endHex + ' 100%)',
       border: customTierDesign.borderHex || basePalette.border,
-      isLightSurface: !!customTierDesign.isLightSurface
+      isLightSurface: tdLight,
+      badgeBg: tdLight ? 'rgba(11,36,25,0.09)' : 'rgba(0,0,0,0.28)',
+      badgeBorder: customTierDesign.borderHex || basePalette.border,
+      badgeText: tdLight ? '#0B2419' : '#FFFBEB'
     });
   } else if (store.cardTheme && String(store.cardTheme).toUpperCase() !== 'EMERALD_ATLAS') {
     const tm = (store.themeStartHex && store.themeEndHex)
@@ -105,14 +109,22 @@ function renderBundle(store, card) {
     if (tm && tm.startHex && tm.endHex) {
       palette = Object.assign({}, basePalette, {
         bg: 'linear-gradient(135deg, ' + tm.startHex + ' 0%, ' + (tm.midHex || tm.startHex) + ' 52%, ' + tm.endHex + ' 100%)',
-        border: tm.borderHex || basePalette.border
+        border: tm.borderHex || basePalette.border,
+        isLightSurface: false,
+        badgeBg: 'rgba(0,0,0,0.28)',
+        badgeBorder: tm.borderHex || basePalette.border,
+        badgeText: '#FFFBEB'
       });
     }
   } else if (!store.giftStagesEnabled && customTierDesign && customTierDesign.startHex && customTierDesign.endHex) {
+    const tdLight2 = !!customTierDesign.isLightSurface;
     palette = Object.assign({}, basePalette, {
       bg: 'linear-gradient(135deg, ' + customTierDesign.startHex + ' 0%, ' + (customTierDesign.midHex || customTierDesign.startHex) + ' 52%, ' + customTierDesign.endHex + ' 100%)',
       border: customTierDesign.borderHex || basePalette.border,
-      isLightSurface: !!customTierDesign.isLightSurface
+      isLightSurface: tdLight2,
+      badgeBg: tdLight2 ? 'rgba(11,36,25,0.09)' : 'rgba(0,0,0,0.28)',
+      badgeBorder: customTierDesign.borderHex || basePalette.border,
+      badgeText: tdLight2 ? '#0B2419' : '#FFFBEB'
     });
   }
 
@@ -247,7 +259,8 @@ function renderBundle(store, card) {
   if (barWrap && barFill) {
     barWrap.classList.toggle('hidden', !useBarStyle);
     if (useBarStyle) {
-      barFill.style.width = Math.min(100, Math.max(0, Math.round((filledSlotsCount / 10) * 100))) + '%';
+      const barPct = stageTargetPts > 0 ? Math.round((displayStagePts / stageTargetPts) * 100) : Math.round((filledSlotsCount / 10) * 100);
+      barFill.style.width = Math.min(100, Math.max(0, barPct)) + '%';
       barFill.style.background = 'linear-gradient(90deg, ' + activeProgFill + ', #FDE68A)';
     }
   }
@@ -756,7 +769,7 @@ function renderBundle(store, card) {
   const op = document.getElementById('offersPanel');
   if (op) op.classList.toggle('hidden', !offersAllowed || offersTickerShown || !Array.isArray(store.offers) || store.offers.length === 0);
 
-  const winnersAllowed = isSectionEnabled('WINNERS_TICKER', store.winnersTickerEnabled && Array.isArray(store.winnersFeed) && store.winnersFeed.length > 0);
+  const winnersAllowed = isSectionEnabled('WINNERS_TICKER', store.winnersTickerEnabled !== false && Array.isArray(store.tierWinners) && store.tierWinners.length > 0);
   renderWinnersTicker(store, winnersAllowed);
 
   // Invite Friend Panel (strictly controlled by customerSections INVITE_FRIEND.enabled)

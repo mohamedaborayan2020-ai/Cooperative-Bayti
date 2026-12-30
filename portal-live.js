@@ -189,7 +189,7 @@ async function refreshLiveFromFirestore(silent) {
     if (fsStore || (fsCard && (fsCard.memberCode || fsCard.fullName))) {
       const nextSig = JSON.stringify({ st: fsStore || null, cd: fsCard || null });
       const changed = nextSig !== lastRenderedSignature;
-      const nextStore = fsStore ? Object.assign({}, currentActiveStore || {}, fsStore) : (currentActiveStore || {});
+      const nextStore = fsStore ? Object.assign({}, defaultStoreRef(), fsStore) : (currentActiveStore || {});
       const nextCard = (fsCard && (fsCard.memberCode || fsCard.fullName))
         ? Object.assign({}, currentActiveCard || {}, fsCard, { stageCurrentPoints: null })
         : (currentActiveCard || {
@@ -214,10 +214,10 @@ async function refreshLiveFromFirestore(silent) {
           return;
         }
         lastRenderedSignature = nextSig;
-        if (activeStoreKey && activeCardKey && fsCard) {
+        if (activeStoreKey && (fsStore || fsCard)) {
           lsSet(CACHE_STORAGE_KEY, JSON.stringify({
             storeKey: activeStoreKey,
-            cardKey: activeCardKey,
+            cardKey: activeCardKey || '',
             store: stripHeavyDataUrlsForCache(nextStore),
             card: stripHeavyDataUrlsForCache(nextCard),
             savedAt: Date.now()
@@ -424,7 +424,15 @@ window.__onBaytiAppInstalled = function() {
 };
 
 // ===== Interactive Stage Gift & Catalog Controller =====
+function defaultStoreRef() {
+  return { storeNameAr: 'تعاونية بيتي', pointValueMad: 1, defaultRedeemThreshold: 50, showGiftTierMiniCards: true };
+}
+function safeCatImgUrl(u) {
+  const s = String(u || '').trim();
+  return (s && (/^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s))) ? s : '';
+}
 let activeGiftSelection = null;
+let webCatFilterCode = 'ALL';
 
 function closeWebGiftConfirm() {
   const m = document.getElementById('webGiftConfirmModal');
@@ -493,7 +501,7 @@ window.renderWebGiftCatalogPanel = function(store, card, activeStage, isGiftRead
       bannerEl.classList.remove('hidden');
       bannerEl.innerHTML =
         '<div>🎉 <strong>مبروك! أكملت ' + escapeHtml(stageName) + '</strong> — هديتك بقيمة <strong>' + stageMad + ' درهم</strong> جاهزة! اختر من المنتجات بالأسفل أو استبدل هدية المستوى مباشرة:</div>' +
-        '<button type="button" class="cat-gift-btn" id="webStageDirectClaimBtn" style="margin-top:8px;width:100%;min-height:44px;font-size:13px;">🎁 استبدال هدية المستوى (' + stageMad + ' درهم) الآن</button>';
+        '<button type="button" class="cat-stage-cta" id="webStageDirectClaimBtn">🎁 استبدال هدية المستوى (' + stageMad + ' درهم) الآن</button>';
       const directBtn = document.getElementById('webStageDirectClaimBtn');
       if (directBtn) {
         directBtn.addEventListener('click', () => {
@@ -525,44 +533,102 @@ window.renderWebGiftCatalogPanel = function(store, card, activeStage, isGiftRead
       emoji: p.emoji || p.categoryEmoji || '🎁',
       titleAr: p.titleAr || 'منتج هدية',
       subAr: p.subtitleAr || p.descriptionAr || '',
+      badgeText: p.badgeText || '',
+      category: String(p.category || 'GIFT_POINTS').toUpperCase(),
+      pointsEarn: Math.max(0, Number(p.pointsEarn) || 0),
+      imageUrl: safeCatImgUrl(p.imageUrl || p.imageUri || ''),
       priceMad: Math.round(rawMad),
       pointsCost: calcPts,
       affordable: affordable,
       missingPts: affordable ? 0 : Math.max(1, calcPts - effPts)
     };
-  }).sort((a, b) => {
-    if (a.affordable !== b.affordable) return a.affordable ? -1 : 1;
-    return (a.pointsCost - b.pointsCost) || (a.idx - b.idx);
-  });
+  }).sort((a, b) => (a.affordable !== b.affordable) ? (a.affordable ? -1 : 1) : ((a.pointsCost - b.pointsCost) || (a.idx - b.idx)));
 
+  const readyCount = enriched.filter((it) => it.affordable).length;
+  let balEl = document.getElementById('catBalStrip');
+  if (!balEl) {
+    balEl = document.createElement('div');
+    balEl.id = 'catBalStrip';
+    balEl.className = 'cat-bal-strip';
+    listEl.parentNode.insertBefore(balEl, listEl);
+  }
+  balEl.innerHTML = '<div><div class="cat-bal-lbl">رصيد نقاطك المتاح</div><div class="cat-bal-val">' + effPts + ' نقطة ✨</div></div>' +
+    '<div class="cat-bal-sub">' + (readyCount > 0 ? ('✓ ' + readyCount + ' هدية متاحة الآن') : (enriched.length + ' منتج بالكتالوج')) + '</div>';
+
+  let filtEl = document.getElementById('catFilterRow');
+  if (!filtEl) {
+    filtEl = document.createElement('div');
+    filtEl.id = 'catFilterRow';
+    filtEl.className = 'cat-filter-row';
+    listEl.parentNode.insertBefore(filtEl, listEl);
+  }
+  filtEl.innerHTML = '';
+  if (enriched.length > 0) {
+    [['ALL', 'الكل'], ['READY', 'متاح الآن'], ['GIFT_POINTS', 'هدايا بنقاط'], ['SPECIAL_OFFER', 'العروض']].forEach(([code, lbl]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cat-filter-pill' + (webCatFilterCode === code ? ' active' : '');
+      b.textContent = lbl;
+      b.addEventListener('click', () => {
+        webCatFilterCode = code;
+        window.renderWebGiftCatalogPanel(st, cd, activeStage, isGiftReady, stageTargetPts, catAllowed);
+      });
+      filtEl.appendChild(b);
+    });
+    const eq = document.createElement('span');
+    eq.className = 'cat-equiv-chip';
+    eq.textContent = '1ن = ' + pointVal + ' د.م.';
+    filtEl.appendChild(eq);
+    filtEl.classList.remove('hidden');
+  } else {
+    filtEl.classList.add('hidden');
+  }
+
+  listEl.className = 'cat-grid';
   listEl.innerHTML = '';
-  if (enriched.length === 0) {
+  const visible = enriched.filter((it) => {
+    if (webCatFilterCode === 'READY') return it.affordable;
+    if (webCatFilterCode === 'GIFT_POINTS' || webCatFilterCode === 'SPECIAL_OFFER') return it.category === webCatFilterCode;
+    return true;
+  });
+  if (visible.length === 0) {
     const note = document.createElement('div');
-    note.className = 'panel-item';
-    note.innerHTML = '<div class="panel-item-sub">لم يُضِف المتجر منتجات للكتالوج بعد — يمكنك استبدال هدية مستواك مباشرة عبر الزر الذهبي أعلاه أو رمز QR بالمحل.</div>';
+    note.className = 'cat-empty-note';
+    note.textContent = enriched.length === 0
+      ? 'لم يُضِف المتجر منتجات للكتالوج بعد — يمكنك استبدال هدية مستواك مباشرة عبر الزر الذهبي أعلاه أو رمز QR بالمحل.'
+      : 'لا توجد منتجات في هذا التصنيف حالياً — جرّب اختيار «الكل».';
     listEl.appendChild(note);
     return;
   }
 
-  enriched.forEach((item) => {
-    const row = document.createElement('div');
-    row.className = 'cat-gift-card';
-    const costLabel = item.pointsCost > 0
-      ? (item.pointsCost + ' نقطة' + (item.priceMad > 0 ? (' • ' + item.priceMad + ' درهم') : ''))
-      : (item.priceMad > 0 ? (item.priceMad + ' درهم') : 'مكافأة');
-    const statusLabel = item.affordable ? '✓ متاح للاستبدال الآن' : ('يتبقى ' + item.missingPts + ' نقطة');
-    row.innerHTML =
+  visible.forEach((item) => {
+    const cardEl = document.createElement('div');
+    cardEl.className = 'cat-gift-card' + (item.affordable ? ' ready' : '');
+    const thumbHtml = item.imageUrl
+      ? '<img src="' + escapeHtml(item.imageUrl) + '" alt="' + escapeHtml(item.titleAr) + '" loading="lazy" />'
+      : '<span class="cat-thumb-emoji">' + escapeHtml(item.emoji) + '</span>';
+    const ptsTag = item.pointsCost > 0 ? ('🎁 ' + item.pointsCost + ' نقطة') : '🎁 مكافأة';
+    const statusLbl = item.affordable ? '✓ متاح للاستبدال الآن' : ('يتبقى ' + item.missingPts + ' نقطة');
+    cardEl.innerHTML =
+      '<div class="cat-thumb-wrap">' + thumbHtml +
+        (item.badgeText ? '<span class="cat-badge-pill">' + escapeHtml(item.badgeText) + '</span>' : '') +
+        (item.pointsEarn > 0 ? '<span class="cat-earn-pill">+' + item.pointsEarn + 'ن</span>' : '') +
+      '</div>' +
       '<div class="cat-gift-info">' +
-        '<div class="panel-item-title">' + escapeHtml(item.emoji + ' ' + item.titleAr) + '</div>' +
-        (item.subAr ? '<div class="panel-item-sub">' + escapeHtml(item.subAr) + '</div>' : '') +
-        '<div class="cat-gift-meta" style="color:' + (item.affordable ? '#047857' : '#92400E') + ';">' + escapeHtml(costLabel + ' — ' + statusLabel) + '</div>' +
+        '<div class="cat-gift-title">' + escapeHtml(item.titleAr) + '</div>' +
+        (item.subAr ? '<div class="cat-gift-sub">' + escapeHtml(item.subAr) + '</div>' : '') +
+        (item.priceMad > 0 ? '<div class="cat-gift-price">' + item.priceMad + ' د.م.</div>' : '') +
+        '<div class="cat-gift-pts-pill">' + escapeHtml(ptsTag) + '</div>' +
+        '<div class="cat-gift-meta ' + (item.affordable ? 'ok' : 'wait') + '">' + escapeHtml(statusLbl) + '</div>' +
       '</div>' +
       '<button type="button" class="cat-gift-btn' + (item.affordable ? '' : ' locked') + '">' +
-        (item.affordable ? '🎁 اختر للاستبدال' : 'استفسار') +
+        (item.affordable ? '🎁 استبدله الآن' : 'استفسار') +
       '</button>';
-    const btn = row.querySelector('.cat-gift-btn');
+    const btn = cardEl.querySelector('.cat-gift-btn');
     if (btn) btn.addEventListener('click', () => openWebGiftConfirm(item));
-    listEl.appendChild(row);
+    const imgEl = cardEl.querySelector('img');
+    if (imgEl) imgEl.addEventListener('error', () => { imgEl.replaceWith(Object.assign(document.createElement('span'), { className: 'cat-thumb-emoji', textContent: item.emoji })); });
+    listEl.appendChild(cardEl);
   });
 };
 
