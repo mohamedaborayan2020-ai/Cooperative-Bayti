@@ -18,9 +18,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=23" />
+  <link rel="stylesheet" href="./styles.css?v=25" />
+  <script>
+    window.__baytiDeferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault();
+      window.__baytiDeferredPrompt = e;
+      if (typeof window.__onBaytiInstallPromptReady === 'function') window.__onBaytiInstallPromptReady(e);
+    });
+    window.addEventListener('appinstalled', function() {
+      window.__baytiDeferredPrompt = null;
+      if (typeof window.__onBaytiAppInstalled === 'function') window.__onBaytiAppInstalled();
+    });
+  </script>
 </head>
 <body>
+  <div class="auto-install-banner hidden" id="autoInstallBanner" role="dialog" aria-label="تثبيت البطاقة">
+    <img src="./icon-192.png" alt="بطاقة بيتي" class="auto-install-icon" onerror="this.style.display='none';" />
+    <div class="auto-install-copy">
+      <div class="auto-install-title" id="autoInstallTitle">ثبّت «بطاقة بيتي» على هاتفك</div>
+      <div class="auto-install-sub" id="autoInstallSub">تثبيت سريع للوصول لبطاقتك وهداياك بلمسة واحدة</div>
+    </div>
+    <button type="button" class="auto-install-cta" id="autoInstallActionBtn">تثبيت الآن ⚡</button>
+    <button type="button" class="auto-install-close" id="autoInstallCloseBtn" aria-label="إخفاء">✕</button>
+  </div>
   <div class="page-shell">
 
     <!-- 1. Top Card Dispatch Notification Banner (Matches Owner Screenshot) -->
@@ -215,8 +236,9 @@
     <!-- Gifts & Rewards Catalog Panel -->
     <section class="content-panel hidden" id="catalogPanel">
       <div class="section-title">
-        <span>🎁 كتالوج الهدايا والمكافآت</span>
+        <span id="catalogPanelTitle">🎁 كتالوج الهدايا والمكافآت</span>
       </div>
+      <div id="catalogStageBanner" class="cat-stage-banner hidden"></div>
       <div class="panel-list" id="catalogList"></div>
     </section>
 
@@ -316,7 +338,7 @@
 
     <!-- Subtle Portal Version & Live Sync Status Pill -->
     <button type="button" id="portalSyncStatusBtn" aria-label="حالة المزامنة وإعادة التحديث" style="width:100%; min-height:48px; padding:10px 14px; border-radius:14px; border:1.2px solid #CBD5E1; background:#F8FAFC; color:#334155; font-family:inherit; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;">
-      <span>بوابة بيتي v17 • جاري التحقق من التحديثات...</span>
+      <span>بوابة بيتي v25 • جاري التحقق من التحديثات...</span>
     </button>
 
     <!-- Manual Code Fallback Landing -->
@@ -469,11 +491,52 @@
     </div>
   </div>
 
+  <!-- PWA Install Guide Modal -->
+  <div class="modal-overlay" id="pwaInstallModal">
+    <div class="modal-card" style="max-width:360px;">
+      <button type="button" class="modal-close-btn" id="pwaInstallCloseBtn" aria-label="إغلاق">✕</button>
+      <h2 class="modal-title">📲 تثبيت «بطاقة بيتي»</h2>
+      <p class="modal-sub" id="pwaInstallSub">أضف بطاقتك للشاشة الرئيسية لفتحها بلمسة واحدة</p>
+      <button type="button" class="inquiry-send-btn hidden" id="pwaNativeTriggerBtn" style="margin-bottom:10px;">
+        <span>⚡</span><span>تثبيت تلقائي الآن</span>
+      </button>
+      <a class="inquiry-send-btn hidden" id="pwaOpenChromeLink" href="#" style="text-decoration:none;margin-bottom:10px;background:linear-gradient(135deg,#059669,#065F46);">
+        <span>🌐</span><span>فتح في Chrome للتثبيت التلقائي</span>
+      </a>
+      <div class="pwa-guide-steps">
+        <div><strong>• أندرويد (Chrome):</strong> اضغط قائمة <strong>⋮</strong> بالأعلى ← <strong>«تثبيت التطبيق»</strong> أو <strong>«الإضافة إلى الشاشة الرئيسية»</strong>.</div>
+        <div><strong>• آيفون (Safari):</strong> اضغط زر المشاركة <strong>⬆️</strong> بالأسفل ← <strong>«إضافة إلى الشاشة الرئيسية»</strong>.</div>
+      </div>
+      <button type="button" class="invite-secondary-btn" id="pwaCopyUrlBtn" style="margin-top:8px;">
+        <span>🔗</span><span>نسخ رابط بطاقتي المباشر</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Web Gift Redemption Confirm Modal -->
+  <div class="modal-overlay" id="webGiftConfirmModal">
+    <div class="modal-card" style="max-width:360px;">
+      <button type="button" class="modal-close-btn" id="giftConfirmCloseBtn" aria-label="إغلاق">✕</button>
+      <div id="giftConfirmEmoji" style="font-size:44px;margin-bottom:4px;">🎁</div>
+      <h2 class="modal-title" id="giftConfirmTitle">تأكيد استبدال الهدية</h2>
+      <p class="modal-sub" id="giftConfirmMeta" style="color:#065F46;font-weight:800;"></p>
+      <p class="modal-tip" id="giftConfirmDesc" style="margin-bottom:12px;">أرسل اختيارك مباشرة عبر واتساب التعاونية أو أظهر رمز QR للكاشير لاستلام هديتك فوراً.</p>
+      <div class="inv-modal-actions">
+        <button type="button" class="inquiry-send-btn" id="giftConfirmWaBtn">
+          <span>📲</span><span>تأكيد وطلب الهدية عبر الواتساب</span>
+        </button>
+        <button type="button" class="invite-secondary-btn" id="giftConfirmQrBtn">
+          <span>🪪</span><span>عرض رمز QR للاستلام بالمحل</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script src="./portal-core.js?v=23"></script>
-  <script src="./portal-render.js?v=23"></script>
-  <script src="./portal-live.js?v=23"></script>
+  <script src="./portal-core.js?v=25"></script>
+  <script src="./portal-render.js?v=25"></script>
+  <script src="./portal-live.js?v=25"></script>
 </body>
 </html>

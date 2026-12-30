@@ -366,27 +366,22 @@ function renderBundle(store, card) {
     }
   }
 
-  // Catalog Panel (prefer catalogProducts, fallback to rewards)
-  const catItems = (Array.isArray(store.catalogProducts) && store.catalogProducts.length > 0)
-    ? store.catalogProducts
-    : (Array.isArray(store.rewards) ? store.rewards : []);
-  renderPanelList('catalogPanel', 'catalogList', catItems, (p) => {
-    const row = document.createElement('div');
-    row.className = 'panel-item';
-    const emoji = p.emoji || p.categoryEmoji || '🎁';
-    const title = p.titleAr || '';
-    const sub = p.subtitleAr || p.descriptionAr || '';
-    const priceOrPts = Number(p.priceMad) > 0
-      ? (Number(p.priceMad) + ' درهم')
-      : (Number(p.pointsCost) > 0 ? (Number(p.pointsCost) + ' نقطة') : '');
-    row.innerHTML =
-      '<div style="min-width:0;flex:1;">' +
-        '<div class="panel-item-title">' + escapeHtml(emoji + ' ' + title) + '</div>' +
-        (sub ? '<div class="panel-item-sub">' + escapeHtml(sub) + '</div>' : '') +
-      '</div>' +
-      (priceOrPts ? '<span class="panel-price-tag">' + escapeHtml(priceOrPts) + '</span>' : '');
-    return row;
-  });
+  // Catalog Panel (delegated to interactive gift redemption handler in portal-live.js)
+  const catAllowed = isSectionEnabled('CATALOG_REDEEM', true);
+  if (typeof window.renderWebGiftCatalogPanel === 'function') {
+    window.renderWebGiftCatalogPanel(store, card, activeStage, isGiftReady && !allStagesDone, stageTargetPts, catAllowed);
+  } else {
+    const catItems = (Array.isArray(store.catalogProducts) && store.catalogProducts.length > 0)
+      ? store.catalogProducts
+      : (Array.isArray(store.rewards) ? store.rewards : []);
+    renderPanelList('catalogPanel', 'catalogList', catItems, (p) => {
+      const row = document.createElement('div');
+      row.className = 'panel-item';
+      const title = p.titleAr || '';
+      row.innerHTML = '<div class="panel-item-title">' + escapeHtml((p.emoji || '🎁') + ' ' + title) + '</div>';
+      return row;
+    });
+  }
 
   // Wheel Prizes Panel
   if (store.showCardWheelPrizesCard === false) {
@@ -750,9 +745,8 @@ function renderBundle(store, card) {
   const perksAllowed = isSectionEnabled('TIER_PERKS', store.showCardTierPerksCard);
   if (!perksAllowed && perksPanel) perksPanel.classList.add('hidden');
 
-  // Catalog visibility check against CATALOG_REDEEM section toggle
-  const catAllowed = isSectionEnabled('CATALOG_REDEEM', true);
-  if (!catAllowed) {
+  // Catalog visibility check (always keep accessible when stage gift is ready to claim)
+  if (!catAllowed && !(isGiftReady && !allStagesDone)) {
     const cp = document.getElementById('catalogPanel');
     if (cp) cp.classList.add('hidden');
   }
@@ -1061,10 +1055,14 @@ function renderBundle(store, card) {
     }
   }
 
-  // Install button visibility toggle from owner
-  const instBtn = document.getElementById('installBtn');
-  if (instBtn && store.showCardInstallButton === false) {
-    instBtn.classList.add('hidden');
+  // Install button & top auto-install banner sync
+  if (typeof window.syncWebInstallUi === 'function') {
+    window.syncWebInstallUi(store);
+  } else {
+    const instBtn = document.getElementById('installBtn');
+    if (instBtn && store.showCardInstallButton === false) {
+      instBtn.classList.add('hidden');
+    }
   }
 }
 

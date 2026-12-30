@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bayti-cloud-pwa-v23';
+const CACHE_NAME = 'bayti-cloud-pwa-v25';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const SHELL_ASSETS = [
   './portal-core.js',
   './portal-render.js',
   './portal-live.js',
+  './store-config.json',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -88,7 +89,7 @@ self.addEventListener('fetch', (event) => {
 
   const isCoreCodeAsset =
     url.origin === self.location.origin &&
-    (url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) &&
+    (url.pathname.endsWith('.css') || url.pathname.endsWith('.js') || url.pathname.endsWith('/store-config.json')) &&
     !url.pathname.endsWith('/sw.js');
 
   if (isCoreCodeAsset) {
@@ -97,7 +98,8 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(url.pathname, copy)).catch(() => {});
+            const cacheKey = url.pathname.endsWith('/store-config.json') ? './store-config.json' : url.pathname;
+            caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy)).catch(() => {});
           }
           return res;
         })

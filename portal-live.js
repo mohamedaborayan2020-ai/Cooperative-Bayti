@@ -27,159 +27,12 @@ function closeQrModal() {
   document.getElementById('qrModal').classList.remove('open');
 }
 
-// Pure-JS SHA-256 for ?d= compact encrypted token decryption
-function sha256Bytes(msgBytes) {
-  const K = new Uint32Array([
-    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-  ]);
-  const H = new Uint32Array([
-    0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
-  ]);
-  const len = msgBytes.length;
-  const bitLenHi = Math.floor((len * 8) / 4294967296);
-  const bitLenLo = (len * 8) >>> 0;
-  const padLen = ((len + 9 + 63) & ~63);
-  const padded = new Uint8Array(padLen);
-  padded.set(msgBytes, 0);
-  padded[len] = 0x80;
-  const dv = new DataView(padded.buffer);
-  dv.setUint32(padLen - 8, bitLenHi, false);
-  dv.setUint32(padLen - 4, bitLenLo, false);
-
-  const W = new Uint32Array(64);
-  for (let i = 0; i < padLen; i += 64) {
-    for (let t = 0; t < 16; t++) W[t] = dv.getUint32(i + t * 4, false);
-    for (let t = 16; t < 64; t++) {
-      const s0 = ((W[t-15]>>>7)|(W[t-15]<<25)) ^ ((W[t-15]>>>18)|(W[t-15]<<14)) ^ (W[t-15]>>>3);
-      const s1 = ((W[t-2]>>>17)|(W[t-2]<<15)) ^ ((W[t-2]>>>19)|(W[t-2]<<13)) ^ (W[t-2]>>>10);
-      W[t] = (W[t-16] + s0 + W[t-7] + s1) >>> 0;
-    }
-    let a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
-    for (let t = 0; t < 64; t++) {
-      const S1 = ((e>>>6)|(e<<26)) ^ ((e>>>11)|(e<<21)) ^ ((e>>>25)|(e<<7));
-      const ch = (e & f) ^ ((~e) & g);
-      const temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
-      const S0 = ((a>>>2)|(a<<30)) ^ ((a>>>13)|(a<<19)) ^ ((a>>>22)|(a<<10));
-      const maj = (a & b) ^ (a & c) ^ (b & c);
-      const temp2 = (S0 + maj) >>> 0;
-      h=g; g=f; f=e; e=(d+temp1)>>>0; d=c; c=b; b=a; a=(temp1+temp2)>>>0;
-    }
-    H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
-    H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
-  }
-  const out = new Uint8Array(32);
-  const odv = new DataView(out.buffer);
-  for (let i = 0; i < 8; i++) odv.setUint32(i * 4, H[i], false);
-  return out;
-}
-
-function asciiBytes(str) {
-  const b = new Uint8Array(str.length);
-  for (let i = 0; i < str.length; i++) b[i] = str.charCodeAt(i) & 0xFF;
-  return b;
-}
-function concatBytes(parts) {
-  let total = 0;
-  parts.forEach((p) => { total += p.length; });
-  const out = new Uint8Array(total);
-  let pos = 0;
-  parts.forEach((p) => { out.set(p, pos); pos += p.length; });
-  return out;
-}
-function base64UrlDecodeBytes(str) {
-  let b64 = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
-  while (b64.length % 4 !== 0) b64 += '=';
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-function bytesToHex(bytes) {
-  let s = '';
-  for (let i = 0; i < bytes.length; i++) s += bytes[i].toString(16).padStart(2, '0');
-  return s;
-}
-
-// Supports both legacy v1 tokens and v1+0x04 stageCurrentPoints/lifetimePoints tokens
-function decodeCompactCardToken(token) {
+async function loadStaticStoreConfig() {
   try {
-    if (!token || token.length < 12) return null;
-    const packet = base64UrlDecodeBytes(token);
-    if (packet.length < 12) return null;
-    const nonce = packet.subarray(0, 2);
-    const cipher = packet.subarray(2, packet.length - 2);
-    const mac0 = packet[packet.length - 2];
-    const mac1 = packet[packet.length - 1];
-    const macExpected = sha256Bytes(concatBytes([asciiBytes('BAYTI_D1_MC:'), nonce, cipher]));
-    if (mac0 !== macExpected[0] || mac1 !== macExpected[1]) return null;
-
-    const plain = new Uint8Array(cipher.length);
-    const ksPrefix = asciiBytes('BAYTI_D1_KS:');
-    let offset = 0;
-    let blockIdx = 0;
-    while (offset < cipher.length) {
-      const block = sha256Bytes(concatBytes([ksPrefix, nonce, new Uint8Array([blockIdx & 0xFF])]));
-      const take = Math.min(block.length, cipher.length - offset);
-      for (let i = 0; i < take; i++) plain[offset + i] = cipher[offset + i] ^ block[i];
-      offset += take;
-      blockIdx++;
-    }
-
-    if (plain.length < 1) return null;
-    let pos = 0;
-    const flags = plain[pos++];
-    const version = (flags >> 4) & 0x0F;
-    if (version !== 1) return null;
-    const hasBaytiPrefix = (flags & 0x01) !== 0;
-    const hasKeys = (flags & 0x02) !== 0;
-    const hasStageMeta = (flags & 0x04) !== 0;
-
-    let storeKey = '';
-    let cardKey = '';
-    if (hasKeys) {
-      if (pos + 32 > plain.length) return null;
-      storeKey = bytesToHex(plain.subarray(pos, pos + 16));
-      pos += 16;
-      cardKey = bytesToHex(plain.subarray(pos, pos + 16));
-      pos += 16;
-    }
-    if (pos + 6 > plain.length) return null;
-    const pts = ((plain[pos] << 24) | (plain[pos+1] << 16) | (plain[pos+2] << 8) | plain[pos+3]) >>> 0;
-    pos += 4;
-    const tierInt = plain[pos++];
-    const codeLen = plain[pos++];
-    if (pos + codeLen + 1 > plain.length) return null;
-    const utf8 = new TextDecoder('utf-8');
-    const rawCode = utf8.decode(plain.subarray(pos, pos + codeLen));
-    pos += codeLen;
-    const nameLen = plain[pos++];
-    if (pos + nameLen > plain.length) return null;
-    const nameStr = nameLen > 0 ? utf8.decode(plain.subarray(pos, pos + nameLen)) : '';
-    pos += nameLen;
-    let stageCurrentPoints = null;
-    let lifetimePoints = null;
-    if (hasStageMeta && pos + 8 <= plain.length) {
-      stageCurrentPoints = ((plain[pos] << 24) | (plain[pos+1] << 16) | (plain[pos+2] << 8) | plain[pos+3]) >>> 0;
-      pos += 4;
-      lifetimePoints = ((plain[pos] << 24) | (plain[pos+1] << 16) | (plain[pos+2] << 8) | plain[pos+3]) >>> 0;
-    }
-    return {
-      storeKey: storeKey.toLowerCase(),
-      cardKey: cardKey.toLowerCase(),
-      memberCode: (hasBaytiPrefix ? ('BAYTI-' + rawCode) : rawCode).toUpperCase(),
-      fullName: nameStr,
-      pointsBalance: pts,
-      tier: tierInt,
-      stageCurrentPoints: stageCurrentPoints,
-      lifetimePoints: lifetimePoints
-    };
+    const res = await fetch('./store-config.json?v=' + encodeURIComponent(PORTAL_VERSION), { cache: 'no-store' });
+    if (!res || !res.ok) return null;
+    const data = await res.json();
+    return (data && typeof data === 'object') ? data : null;
   } catch (_) {
     return null;
   }
@@ -213,13 +66,26 @@ async function initializeLoyaltyCard() {
     cached = null;
   }
 
-  let activeCard = null;
-  let activeStore = (cached && cached.store) || {
+  const defaultStore = {
     storeNameAr: 'تعاونية بيتي',
     pointValueMad: 1,
     defaultRedeemThreshold: 50,
     showGiftTierMiniCards: true
   };
+  const bundledStore = await loadStaticStoreConfig();
+  let activeCard = null;
+  let activeStore = defaultStore;
+  if (cached && cached.store && bundledStore) {
+    const bundleTs = Number(bundledStore.generatedAtEpochMs || 0);
+    const cacheTs = Number(cached.savedAt || 0);
+    activeStore = bundleTs >= cacheTs
+      ? Object.assign({}, defaultStore, cached.store, bundledStore)
+      : Object.assign({}, defaultStore, bundledStore, cached.store);
+  } else if (cached && cached.store) {
+    activeStore = Object.assign({}, defaultStore, cached.store);
+  } else if (bundledStore) {
+    activeStore = Object.assign({}, defaultStore, bundledStore);
+  }
 
   if (urlCode || urlName || urlPts || urlCardKey) {
     const parsedPts = urlPts ? Math.max(0, parseInt(urlPts, 10)) : ((cached && cached.card && cached.card.pointsBalance) || 0);
@@ -235,8 +101,15 @@ async function initializeLoyaltyCard() {
       wheelPrizes: (cached && cached.card && cached.card.wheelPrizes) || []
     };
     renderBundle(activeStore, activeCard);
+    lsSet(CACHE_STORAGE_KEY, JSON.stringify({
+      storeKey: urlStoreKey || (cached && cached.storeKey) || '',
+      cardKey: urlCardKey || (cached && cached.cardKey) || '',
+      store: stripHeavyDataUrlsForCache(activeStore),
+      card: stripHeavyDataUrlsForCache(activeCard),
+      savedAt: Date.now()
+    }));
   } else if (cached && cached.card) {
-    renderBundle(cached.store, cached.card);
+    renderBundle(activeStore, cached.card);
   } else {
     renderBundle(activeStore, {
       memberCode: 'BAYTI-MEMBER',
@@ -435,6 +308,264 @@ function startLivePolling() {
   scheduleNextLivePoll();
 }
 
+// ===== PWA Auto-Install & Persistent Install Controller =====
+const INSTALL_DISMISS_KEY = 'bayti_auto_install_dismiss_ts';
+let sessionPwaInstalled = false;
+
+function isWebStandalone() {
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+      window.navigator.standalone === true;
+  } catch (_) { return false; }
+}
+function isWebAndroid() { return /Android/i.test(navigator.userAgent || ''); }
+function isWebIos() { return /iPhone|iPad|iPod/i.test(navigator.userAgent || ''); }
+function isWebInAppWebView() {
+  return /WhatsApp|FBAN|FBAV|Instagram|Messenger|Telegram|TikTok|BytedanceWebview|\bwv\b/i.test(navigator.userAgent || '');
+}
+function buildWebChromeIntentUrl() {
+  const rest = window.location.href.replace(/^https?:\/\//i, '');
+  return 'intent://' + rest + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' +
+    encodeURIComponent(window.location.href) + ';end';
+}
+function isWebAutoInstallSnoozed() {
+  const ts = parseInt(lsGet(INSTALL_DISMISS_KEY) || '0', 10);
+  return ts > 0 && (Date.now() - ts) < 24 * 60 * 60 * 1000;
+}
+
+window.syncWebInstallUi = function(store) {
+  const st = store || currentActiveStore || {};
+  const ownerAllows = st.showCardInstallButton !== false;
+  const isInviteView = document.body.classList.contains('invite-landing-mode');
+  const standalone = isWebStandalone();
+  const canOffer = ownerAllows && !standalone && !sessionPwaInstalled && !isInviteView;
+  const inAppAndroid = canOffer && isWebAndroid() && isWebInAppWebView();
+  const hasNativePrompt = !!(deferredPrompt || window.__baytiDeferredPrompt);
+
+  const installBtn = document.getElementById('installBtn');
+  if (installBtn) {
+    installBtn.classList.toggle('hidden', !canOffer);
+  }
+  const openChromeBtn = document.getElementById('openChromeBtn');
+  if (openChromeBtn) {
+    openChromeBtn.classList.toggle('hidden', !inAppAndroid);
+  }
+  const pwaChromeLink = document.getElementById('pwaOpenChromeLink');
+  if (pwaChromeLink) {
+    pwaChromeLink.classList.toggle('hidden', !inAppAndroid);
+    if (inAppAndroid) pwaChromeLink.href = buildWebChromeIntentUrl();
+  }
+  const pwaNativeBtn = document.getElementById('pwaNativeTriggerBtn');
+  if (pwaNativeBtn) {
+    pwaNativeBtn.classList.toggle('hidden', !hasNativePrompt);
+  }
+
+  const banner = document.getElementById('autoInstallBanner');
+  if (banner) {
+    const showBanner = canOffer && !isWebAutoInstallSnoozed();
+    banner.classList.toggle('hidden', !showBanner);
+    if (showBanner) {
+      const subEl = document.getElementById('autoInstallSub');
+      const ctaEl = document.getElementById('autoInstallActionBtn');
+      if (subEl) {
+        subEl.textContent = inAppAndroid
+          ? 'افتح في Chrome لتثبيت البطاقة كأيقونة على شاشتك الرئيسية'
+          : (isWebIos() ? 'أضفها لشاشة آيفون عبر زر المشاركة ⬆️ لفتحها فوراً' : 'ثبّت البطاقة على هاتفك للوصول لنقاطك وهداياك بلمسة واحدة');
+      }
+      if (ctaEl) {
+        ctaEl.textContent = hasNativePrompt ? 'تثبيت الآن ⚡' : (inAppAndroid ? 'فتح في Chrome 📲' : 'تثبيت البطاقة 📲');
+      }
+    }
+  }
+};
+
+function openPwaInstallModal() {
+  window.syncWebInstallUi(currentActiveStore);
+  const modal = document.getElementById('pwaInstallModal');
+  if (modal) modal.classList.add('open');
+}
+function closePwaInstallModal() {
+  const modal = document.getElementById('pwaInstallModal');
+  if (modal) modal.classList.remove('open');
+}
+
+async function triggerWebInstall() {
+  const promptEv = deferredPrompt || window.__baytiDeferredPrompt;
+  if (promptEv && typeof promptEv.prompt === 'function') {
+    try {
+      promptEv.prompt();
+      const choice = await promptEv.userChoice;
+      deferredPrompt = null;
+      window.__baytiDeferredPrompt = null;
+      if (choice && choice.outcome === 'accepted') {
+        sessionPwaInstalled = true;
+        closePwaInstallModal();
+        showToast('جاري تثبيت «بطاقة بيتي» على شاشتك الرئيسية ✓');
+      }
+      window.syncWebInstallUi(currentActiveStore);
+      return;
+    } catch (_) {}
+  }
+  openPwaInstallModal();
+}
+
+window.__onBaytiInstallPromptReady = function(e) {
+  deferredPrompt = e;
+  window.syncWebInstallUi(currentActiveStore);
+};
+window.__onBaytiAppInstalled = function() {
+  sessionPwaInstalled = true;
+  deferredPrompt = null;
+  window.__baytiDeferredPrompt = null;
+  closePwaInstallModal();
+  window.syncWebInstallUi(currentActiveStore);
+  showToast('تم تثبيت «بطاقة بيتي» على هاتفك بنجاح ✓');
+};
+
+// ===== Interactive Stage Gift & Catalog Controller =====
+let activeGiftSelection = null;
+
+function closeWebGiftConfirm() {
+  const m = document.getElementById('webGiftConfirmModal');
+  if (m) m.classList.remove('open');
+}
+
+function openWebGiftConfirm(item) {
+  activeGiftSelection = item;
+  const m = document.getElementById('webGiftConfirmModal');
+  if (!m) { openQrModal(); return; }
+  const emojiEl = document.getElementById('giftConfirmEmoji');
+  const titleEl = document.getElementById('giftConfirmTitle');
+  const metaEl = document.getElementById('giftConfirmMeta');
+  const descEl = document.getElementById('giftConfirmDesc');
+  if (emojiEl) emojiEl.textContent = item.emoji || '🎁';
+  if (titleEl) titleEl.textContent = item.isDirectStageGift ? 'استبدال هدية المستوى المكتمل' : ('استبدال: ' + (item.titleAr || 'هدية'));
+  if (metaEl) {
+    const parts = [];
+    if (item.priceMad > 0) parts.push(item.priceMad + ' درهم');
+    if (item.pointsCost > 0) parts.push(item.pointsCost + ' نقطة');
+    metaEl.textContent = parts.join(' • ') || 'هدية جاهزة للاستلام';
+  }
+  if (descEl) {
+    descEl.textContent = item.affordable === false
+      ? ('يتبقى لك ' + item.missingPts + ' نقطة لهذا المنتج — يمكنك طلبه أو الاستفسار عبر الواتساب.')
+      : 'أرسل طلب الاستبدال عبر واتساب التعاونية أو أظهر رمز QR للكاشير بالمحل لاستلام هديتك فوراً.';
+  }
+  m.classList.add('open');
+}
+
+window.renderWebGiftCatalogPanel = function(store, card, activeStage, isGiftReady, stageTargetPts, catAllowed) {
+  const cp = document.getElementById('catalogPanel');
+  const listEl = document.getElementById('catalogList');
+  const titleEl = document.getElementById('catalogPanelTitle');
+  const bannerEl = document.getElementById('catalogStageBanner');
+  if (!cp || !listEl) return;
+
+  const st = store || {};
+  const cd = card || {};
+  const rawItems = (Array.isArray(st.catalogProducts) && st.catalogProducts.length > 0)
+    ? st.catalogProducts
+    : (Array.isArray(st.rewards) ? st.rewards : []);
+  const activeItems = rawItems.filter((p) => p && p.active !== false);
+
+  if (!isGiftReady && (catAllowed === false || activeItems.length === 0)) {
+    cp.classList.add('hidden');
+    listEl.innerHTML = '';
+    if (bannerEl) bannerEl.classList.add('hidden');
+    return;
+  }
+
+  cp.classList.remove('hidden');
+  if (titleEl) {
+    titleEl.textContent = isGiftReady ? '🎁 اختر هديتك من الكتالوج الآن' : '🎁 كتالوج الهدايا والمكافآت';
+  }
+
+  const ptsBal = Math.max(0, Number(cd.pointsBalance) || 0);
+  const stagePts = Math.max(1, Number(stageTargetPts) || 50);
+  const stageMad = Math.max(0, Number(activeStage && activeStage.targetGiftMad) || 50);
+  const stageName = (activeStage && activeStage.labelAr) || 'المستوى الحالي';
+  const effPts = isGiftReady ? Math.max(ptsBal, stagePts) : ptsBal;
+  const pointVal = Math.max(0.01, Number(st.pointValueMad) || 1);
+
+  if (bannerEl) {
+    if (isGiftReady) {
+      bannerEl.classList.remove('hidden');
+      bannerEl.innerHTML =
+        '<div>🎉 <strong>مبروك! أكملت ' + escapeHtml(stageName) + '</strong> — هديتك بقيمة <strong>' + stageMad + ' درهم</strong> جاهزة! اختر من المنتجات بالأسفل أو استبدل هدية المستوى مباشرة:</div>' +
+        '<button type="button" class="cat-gift-btn" id="webStageDirectClaimBtn" style="margin-top:8px;width:100%;min-height:44px;font-size:13px;">🎁 استبدال هدية المستوى (' + stageMad + ' درهم) الآن</button>';
+      const directBtn = document.getElementById('webStageDirectClaimBtn');
+      if (directBtn) {
+        directBtn.addEventListener('click', () => {
+          openWebGiftConfirm({
+            isDirectStageGift: true,
+            titleAr: 'هدية ' + stageName + ' (' + stageMad + ' درهم)',
+            emoji: '🎁',
+            pointsCost: Math.min(ptsBal, stagePts),
+            priceMad: stageMad,
+            affordable: true,
+            missingPts: 0
+          });
+        });
+      }
+    } else {
+      bannerEl.classList.add('hidden');
+      bannerEl.innerHTML = '';
+    }
+  }
+
+  const enriched = activeItems.map((p, idx) => {
+    const rawPts = Number(p.pointsCost) || 0;
+    const rawMad = Number(p.priceMad) || 0;
+    const calcPts = rawPts > 0 ? Math.round(rawPts) : (rawMad > 0 ? Math.max(1, Math.round(rawMad / pointVal)) : 0);
+    const affordable = calcPts <= 0 || effPts >= calcPts;
+    return {
+      raw: p,
+      idx: idx,
+      emoji: p.emoji || p.categoryEmoji || '🎁',
+      titleAr: p.titleAr || 'منتج هدية',
+      subAr: p.subtitleAr || p.descriptionAr || '',
+      priceMad: Math.round(rawMad),
+      pointsCost: calcPts,
+      affordable: affordable,
+      missingPts: affordable ? 0 : Math.max(1, calcPts - effPts)
+    };
+  }).sort((a, b) => {
+    if (a.affordable !== b.affordable) return a.affordable ? -1 : 1;
+    return (a.pointsCost - b.pointsCost) || (a.idx - b.idx);
+  });
+
+  listEl.innerHTML = '';
+  if (enriched.length === 0) {
+    const note = document.createElement('div');
+    note.className = 'panel-item';
+    note.innerHTML = '<div class="panel-item-sub">لم يُضِف المتجر منتجات للكتالوج بعد — يمكنك استبدال هدية مستواك مباشرة عبر الزر الذهبي أعلاه أو رمز QR بالمحل.</div>';
+    listEl.appendChild(note);
+    return;
+  }
+
+  enriched.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'cat-gift-card';
+    const costLabel = item.pointsCost > 0
+      ? (item.pointsCost + ' نقطة' + (item.priceMad > 0 ? (' • ' + item.priceMad + ' درهم') : ''))
+      : (item.priceMad > 0 ? (item.priceMad + ' درهم') : 'مكافأة');
+    const statusLabel = item.affordable ? '✓ متاح للاستبدال الآن' : ('يتبقى ' + item.missingPts + ' نقطة');
+    row.innerHTML =
+      '<div class="cat-gift-info">' +
+        '<div class="panel-item-title">' + escapeHtml(item.emoji + ' ' + item.titleAr) + '</div>' +
+        (item.subAr ? '<div class="panel-item-sub">' + escapeHtml(item.subAr) + '</div>' : '') +
+        '<div class="cat-gift-meta" style="color:' + (item.affordable ? '#047857' : '#92400E') + ';">' + escapeHtml(costLabel + ' — ' + statusLabel) + '</div>' +
+      '</div>' +
+      '<button type="button" class="cat-gift-btn' + (item.affordable ? '' : ' locked') + '">' +
+        (item.affordable ? '🎁 اختر للاستبدال' : 'استفسار') +
+      '</button>';
+    const btn = row.querySelector('.cat-gift-btn');
+    if (btn) btn.addEventListener('click', () => openWebGiftConfirm(item));
+    listEl.appendChild(row);
+  });
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   const toggleInbox = (forceOpen) => {
     const panel = document.getElementById('inboxPanel');
@@ -495,12 +626,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('chooseGiftBtn').addEventListener('click', () => {
     const cat = document.getElementById('catalogPanel');
-    if (cat && !cat.classList.contains('hidden')) {
+    if (cat) {
+      cat.classList.remove('hidden');
       cat.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      cat.classList.remove('highlight-pulse');
+      void cat.offsetWidth;
       cat.classList.add('highlight-pulse');
       setTimeout(() => cat.classList.remove('highlight-pulse'), 2400);
     } else {
-      showToast('أظهر رمز QR الخاص بك للكاشير لاستبدال هديتك فوراً!');
       openQrModal();
     }
   });
@@ -574,33 +707,110 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // PWA Install handling
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  const isAndroid = /Android/i.test(navigator.userAgent || '');
+  // PWA Install handling (auto-banner + persistent bottom button + WebView fallback)
+  if (window.__baytiDeferredPrompt && !deferredPrompt) {
+    deferredPrompt = window.__baytiDeferredPrompt;
+  }
   const installBtn = document.getElementById('installBtn');
   const openChromeBtn = document.getElementById('openChromeBtn');
+  const autoInstallActionBtn = document.getElementById('autoInstallActionBtn');
+  const autoInstallCloseBtn = document.getElementById('autoInstallCloseBtn');
+  const pwaInstallCloseBtn = document.getElementById('pwaInstallCloseBtn');
+  const pwaInstallModal = document.getElementById('pwaInstallModal');
+  const pwaNativeTriggerBtn = document.getElementById('pwaNativeTriggerBtn');
+  const pwaCopyUrlBtn = document.getElementById('pwaCopyUrlBtn');
 
-  if (!isStandalone && isAndroid && /WhatsApp/i.test(navigator.userAgent || '')) {
-    openChromeBtn.classList.remove('hidden');
+  if (installBtn) installBtn.addEventListener('click', triggerWebInstall);
+  if (autoInstallActionBtn) autoInstallActionBtn.addEventListener('click', triggerWebInstall);
+  if (pwaNativeTriggerBtn) pwaNativeTriggerBtn.addEventListener('click', triggerWebInstall);
+  if (autoInstallCloseBtn) {
+    autoInstallCloseBtn.addEventListener('click', () => {
+      lsSet(INSTALL_DISMISS_KEY, String(Date.now()));
+      const b = document.getElementById('autoInstallBanner');
+      if (b) b.classList.add('hidden');
+    });
+  }
+  if (openChromeBtn) {
     openChromeBtn.addEventListener('click', () => {
-      const rest = window.location.href.replace(/^https?:\/\//i, '');
-      window.location.href = 'intent://' + rest + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(window.location.href) + ';end';
+      window.location.href = buildWebChromeIntentUrl();
+    });
+  }
+  if (pwaInstallCloseBtn && pwaInstallModal) {
+    pwaInstallCloseBtn.addEventListener('click', closePwaInstallModal);
+    pwaInstallModal.addEventListener('click', (e) => {
+      if (e.target === pwaInstallModal) closePwaInstallModal();
+    });
+  }
+  if (pwaCopyUrlBtn) {
+    pwaCopyUrlBtn.addEventListener('click', () => {
+      copyToClipboardSafe(window.location.href, 'تم نسخ رابط بطاقتك — الصقه في Chrome لتثبيت التطبيق ✓');
     });
   }
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    if (!isStandalone) {
-      installBtn.classList.remove('hidden');
-      installBtn.onclick = async () => {
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        installBtn.classList.add('hidden');
-      };
-    }
-  });
+  // Gift Confirm Modal listeners
+  const giftConfirmModal = document.getElementById('webGiftConfirmModal');
+  const giftConfirmCloseBtn = document.getElementById('giftConfirmCloseBtn');
+  const giftConfirmQrBtn = document.getElementById('giftConfirmQrBtn');
+  const giftConfirmWaBtn = document.getElementById('giftConfirmWaBtn');
+  if (giftConfirmCloseBtn && giftConfirmModal) {
+    giftConfirmCloseBtn.addEventListener('click', closeWebGiftConfirm);
+    giftConfirmModal.addEventListener('click', (e) => {
+      if (e.target === giftConfirmModal) closeWebGiftConfirm();
+    });
+  }
+  if (giftConfirmQrBtn) {
+    giftConfirmQrBtn.addEventListener('click', () => {
+      closeWebGiftConfirm();
+      openQrModal();
+    });
+  }
+  if (giftConfirmWaBtn) {
+    giftConfirmWaBtn.addEventListener('click', async () => {
+      const sel = activeGiftSelection;
+      if (!sel) return;
+      const st = currentActiveStore || {};
+      const cd = currentActiveCard || {};
+      const liveBase = String(st.liveApiBaseUrl || '').trim().replace(/\/+$/, '');
+      const prodId = sel.isDirectStageGift
+        ? -998
+        : Number((sel.raw && (sel.raw.productId != null ? sel.raw.productId : sel.raw.id)) || 0);
+      if (liveBase && /^https:\/\//i.test(liveBase) && cd.memberCode && (sel.isDirectStageGift || prodId > 0)) {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+        try {
+          const res = await fetch(liveBase + '/api/customer/redemption/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              memberCode: String(cd.memberCode),
+              items: [{ productId: prodId, quantity: 1 }]
+            }),
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (timer) clearTimeout(timer);
+          if (res && res.ok) {
+            showToast('تم إرسال طلب الهدية إلى الكونتوار مباشرة ✓');
+            closeWebGiftConfirm();
+            refreshLiveFromFirestore(true);
+            return;
+          }
+        } catch (_) {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      const cleanPhone = getStoreWaDigits(st, '212600000000');
+      const storeTitle = st.storeNameAr || 'تعاونية بيتي';
+      const msg = '🎁 *' + storeTitle + '* — طلب استبدال هدية\n\n' +
+        '🎉 الاختيار: ' + (sel.emoji || '🎁') + ' ' + (sel.titleAr || '') + '\n' +
+        (sel.priceMad > 0 ? ('💵 القيمة: ' + sel.priceMad + ' درهم\n') : '') +
+        (sel.pointsCost > 0 ? ('⭐ النقاط: ' + sel.pointsCost + ' نقطة\n') : '') +
+        '👤 العميل: ' + (cd.fullName || 'عضو') + (cd.memberCode ? (' (' + cd.memberCode + ')') : '') + '\n' +
+        '💳 الرصيد الحالي: ' + (cd.pointsBalance || 0) + ' نقطة';
+      window.open('https://wa.me/' + cleanPhone + '?text=' + encodeURIComponent(msg), '_blank');
+    });
+  }
+
+  window.syncWebInstallUi(currentActiveStore);
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
@@ -1066,6 +1276,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.body.classList.add('invite-landing-mode');
     document.getElementById('inviteLandingShell').classList.remove('hidden');
+    window.syncWebInstallUi(currentActiveStore);
     renderInviteLandingState();
 
     const fNameInput = document.getElementById('invFriendName');
@@ -1132,6 +1343,7 @@ document.addEventListener('DOMContentLoaded', () => {
       skipBtn.addEventListener('click', () => {
         document.body.classList.remove('invite-landing-mode');
         document.getElementById('inviteLandingShell').classList.add('hidden');
+        window.syncWebInstallUi(currentActiveStore);
         initializeLoyaltyCard();
       });
     }

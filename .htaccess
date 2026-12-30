@@ -1,0 +1,27 @@
+# Bayti Loyalty Portal (Hostinger / Apache)
+AddDefaultCharset UTF-8
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType application/javascript .js
+  AddType text/css .css
+  AddType image/png .png
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|sw\.js|store-config\.json)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+  <FilesMatch "\.(css|js|png|svg|ico)$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Redirect short encrypted routes cleanly to directory root so relative assets load reliably
+  RewriteRule ^c/([A-Za-z0-9_-]+)/?$ index.html?t=$1 [R=302,L,QSA]
+  RewriteRule ^i/([A-Za-z0-9_-]+)/?$ index.html?t=$1 [R=302,L,QSA]
+</IfModule>

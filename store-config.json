@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "v25",
+  "hostingProvider": "STATIC",
+  "generatedAtEpochMs": 0,
+  "liveApiBaseUrl": "",
+  "storeNameAr": "تعاونية بيتي",
+  "storeNameFr": "Coopérative Bayti",
+  "storeNameEn": "Bayti Cooperative",
+  "madPerPoint": 10,
+  "pointValueMad": 1.0,
+  "pointsPerPurchase": 10,
+  "defaultRedeemThreshold": 50,
+  "cardPointsPerSlot": 5,
+  "giftStagesEnabled": true,
+  "progressStyle": "STARS",
+  "cardTheme": "EMERALD_ATLAS",
+  "showGiftTierMiniCards": true,
+  "showCustomerPushBanner": true,
+  "showCustomerNotificationBell": true,
+  "showCustomerNearRewardAlert": true,
+  "showCardTierBadge": true,
+  "showCardProgressTracker": true,
+  "showCardQrSection": true,
+  "showCardInstallButton": true,
+  "showCardTierPerksCard": true,
+  "showStoreBrandingHeader": true,
+  "showStoreLocationButtonOnCard": true,
+  "offersTickerEnabled": true,
+  "winnersTickerEnabled": true,
+  "referralBonusPoints": 30,
+  "referralDiscountMad": 20,
+  "giftStages": [
+    {
+      "stageNumber": 1,
+      "labelAr": "المستوى العادي",
+      "targetGiftMad": 50,
+      "slotPoints": 5,
+      "slotValueMad": 5,
+      "targetPoints": 50
+    },
+    {
+      "stageNumber": 2,
+      "labelAr": "المستوى البرونزي",
+      "targetGiftMad": 100,
+      "slotPoints": 10,
+      "slotValueMad": 10,
+      "targetPoints": 100
+    },
+    {
+      "stageNumber": 3,
+      "labelAr": "المستوى الفضي",
+      "targetGiftMad": 150,
+      "slotPoints": 15,
+      "slotValueMad": 20,
+      "targetPoints": 150
+    },
+    {
+      "stageNumber": 4,
+      "labelAr": "المستوى الذهبي",
+      "targetGiftMad": 200,
+      "slotPoints": 20,
+      "slotValueMad": 20,
+      "targetPoints": 200
+    }
+  ],
+  "catalogProducts": [],
+  "rewards": [],
+  "offers": [],
+  "messages": []
+}
