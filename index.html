@@ -15,10 +15,12 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=27" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="./styles.css?v=32" />
   <script>
     window.__baytiDeferredPrompt = null;
     window.addEventListener('beforeinstallprompt', function(e) {
@@ -33,13 +35,13 @@
   </script>
 </head>
 <body>
-  <div class="auto-install-banner hidden" id="autoInstallBanner" role="dialog" aria-label="تثبيت البطاقة">
+  <div class="auto-install-banner hidden" id="autoInstallBanner" role="dialog" aria-label="تثبيت بطاقة الوفاء بيتي">
     <img src="./icon-192.png" alt="بطاقة بيتي" class="auto-install-icon" onerror="this.style.display='none';" />
     <div class="auto-install-copy">
-      <div class="auto-install-title" id="autoInstallTitle">ثبّت «بطاقة بيتي» على هاتفك</div>
+      <div class="auto-install-title" id="autoInstallTitle">تثبيت بطاقة الوفاء بيتي</div>
       <div class="auto-install-sub" id="autoInstallSub">تثبيت سريع للوصول لبطاقتك وهداياك بلمسة واحدة</div>
     </div>
-    <button type="button" class="auto-install-cta" id="autoInstallActionBtn">تثبيت الآن ⚡</button>
+    <button type="button" class="auto-install-cta" id="autoInstallActionBtn">تثبيت بطاقة الوفاء بيتي ⚡</button>
     <button type="button" class="auto-install-close" id="autoInstallCloseBtn" aria-label="إخفاء">✕</button>
   </div>
   <div class="page-shell">
@@ -338,7 +340,7 @@
 
     <!-- Subtle Portal Version & Live Sync Status Pill -->
     <button type="button" id="portalSyncStatusBtn" aria-label="حالة المزامنة وإعادة التحديث" style="width:100%; min-height:48px; padding:10px 14px; border-radius:14px; border:1.2px solid #CBD5E1; background:#F8FAFC; color:#334155; font-family:inherit; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer;">
-      <span>بوابة بيتي v27 • جاري التحقق من التحديثات...</span>
+      <span>بوابة بيتي v32 • جاري التحقق من التحديثات...</span>
     </button>
 
     <!-- Manual Code Fallback Landing -->
@@ -349,7 +351,7 @@
       <p style="font-size: 13px; color: #475569; margin: 6px 0 12px;">
         الصق رابط بطاقتك المرسل عبر واتساب أو أدخل كود البطاقة لتحميل نقاطك ومواقع التواصل والتحديثات المباشرة من التعاونية:
       </p>
-      <input type="text" id="manualInput" placeholder="https://... أو كود البطاقة" style="width:100%; padding:12px; border-radius:12px; border:1.5px solid #CBD5E1; font-family:inherit; font-size:13px; margin-bottom:10px; direction:ltr; text-align:left;" />
+      <input type="text" id="manualInput" placeholder="https://... أو كود البطاقة" style="width:100%; padding:12px; border-radius:12px; border:1.5px solid #CBD5E1; font-family:inherit; font-size:16px; margin-bottom:10px; direction:ltr; text-align:left;" />
       <button type="button" class="white-qr-pill-btn" id="manualOpenBtn" style="background:#0F3624; color:#FFFFFF;">
         فتح البطاقة
       </button>
@@ -535,8 +537,8 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  <script src="./portal-core.js?v=27"></script>
-  <script src="./portal-render.js?v=27"></script>
-  <script src="./portal-live.js?v=27"></script>
+  <script src="./portal-core.js?v=32"></script>
+  <script src="./portal-render.js?v=32"></script>
+  <script src="./portal-live.js?v=32"></script>
 </body>
 </html>

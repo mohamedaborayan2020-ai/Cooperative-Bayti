@@ -208,7 +208,49 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-const PORTAL_VERSION = 'v27';
+function safeHttpUrl(u) {
+  const s = String(u == null ? '' : u).trim();
+  if (!s) return '';
+  return /^https?:\/\/[^\s<>"']+$/i.test(s) ? s : '';
+}
+
+function safeImgUrl(u) {
+  const s = String(u == null ? '' : u).trim();
+  if (!s) return '';
+  if (/^https?:\/\/[^\s<>"']+$/i.test(s)) return s;
+  if (/^\.\/[A-Za-z0-9._-]+$/.test(s)) return s;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) return s;
+  return '';
+}
+
+function openExternalSafe(url) {
+  const clean = safeHttpUrl(url);
+  if (!clean) return;
+  const win = window.open(clean, '_blank', 'noopener,noreferrer');
+  if (!win) {
+    window.location.href = clean;
+  }
+}
+
+function getWebDeviceId() {
+  try {
+    let id = lsGet('bayti_web_device_id');
+    if (id && id.length >= 8) return id;
+    const arr = new Uint8Array(12);
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    id = 'web-' + Array.from(arr).map((b) => b.toString(16).padStart(2, '0')).join('');
+    lsSet('bayti_web_device_id', id);
+    return id;
+  } catch (_) {
+    return '';
+  }
+}
+
+const PORTAL_VERSION = 'v32';
 
 function updateSyncStatusPill(text, tone) {
   const el = document.getElementById('portalSyncStatusBtn');

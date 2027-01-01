@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bayti-cloud-pwa-v27';
+const CACHE_NAME = 'bayti-cloud-pwa-v32';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -65,8 +65,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Always fetch live Firestore data and live QR codes directly from network
-  if (url.hostname === 'firestore.googleapis.com' || url.hostname === 'api.qrserver.com') {
+  // Always fetch live Firestore data, QR codes, and app update manifest directly from network
+  if (url.hostname === 'firestore.googleapis.com' || url.hostname === 'api.qrserver.com' || url.pathname.endsWith('/app-version.json')) {
     return;
   }
 
@@ -79,15 +79,42 @@ self.addEventListener('fetch', (event) => {
 
   if (isHtmlShell) {
     event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match('./index.html', { ignoreSearch: true }))
+      new Promise((resolve) => {
+        let settled = false;
+        const fallbackFromCache = () =>
+          caches.match('./index.html', { ignoreSearch: true })
+            .then((cached) => cached || caches.match('./', { ignoreSearch: true }));
+        const timer = setTimeout(() => {
+          if (settled) return;
+          fallbackFromCache().then((cached) => {
+            if (cached && !settled) {
+              settled = true;
+              resolve(cached);
+            }
+          });
+        }, 1500);
+        fetch(req, { cache: 'no-store' })
+          .then((res) => {
+            clearTimeout(timer);
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy)).catch(() => {});
+            }
+            if (!settled) {
+              settled = true;
+              resolve(res);
+            }
+          })
+          .catch(() => {
+            clearTimeout(timer);
+            if (!settled) {
+              fallbackFromCache().then((cached) => {
+                settled = true;
+                resolve(cached || Response.error());
+              });
+            }
+          });
+      })
     );
     return;
   }
@@ -98,17 +125,31 @@ self.addEventListener('fetch', (event) => {
     !url.pathname.endsWith('/sw.js');
 
   if (isCoreCodeAsset) {
+    const cacheKey = url.pathname.endsWith('/store-config.json') ? './store-config.json' : url.pathname;
+    const isVersionedAsset = url.search.includes('v=');
     event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            const cacheKey = url.pathname.endsWith('/store-config.json') ? './store-config.json' : url.pathname;
-            caches.open(CACHE_NAME).then((c) => c.put(cacheKey, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req, { ignoreSearch: true }).then((m) => m || caches.match(url.pathname, { ignoreSearch: true })))
+      caches.open(CACHE_NAME).then((cache) =>
+        (isVersionedAsset ? cache.match(req) : cache.match(req, { ignoreSearch: true }).then((m) => m || cache.match(cacheKey, { ignoreSearch: true })))
+          .then((cached) => {
+            const networkPromise = fetch(req, { cache: 'no-store' })
+              .then((res) => {
+                if (res && res.ok) {
+                  cache.put(isVersionedAsset ? req : cacheKey, res.clone()).catch(() => {});
+                  cache.put(cacheKey, res.clone()).catch(() => {});
+                }
+                return res;
+              })
+              .catch(() => null);
+            if (cached) {
+              event.waitUntil(networkPromise);
+              return cached;
+            }
+            return networkPromise.then((res) => {
+              if (res) return res;
+              return cache.match(cacheKey, { ignoreSearch: true }).then((fallback) => fallback || Response.error());
+            });
+          })
+      )
     );
     return;
   }

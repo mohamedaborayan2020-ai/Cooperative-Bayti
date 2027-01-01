@@ -4,6 +4,7 @@
   "description": "بطاقة الوفاء التفاعلية — تابع نقاطك وهداياك ومستوياتك مباشرة من أي شبكة",
   "lang": "ar",
   "dir": "rtl",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
